@@ -1,8 +1,10 @@
-/* © 2026 Nathanael Neuville. Fiches détaillées des mouvements Animal Flow (05/11/2026).
+/* © 2026 Nathanael Neuville. Fiches détaillées des mouvements Animal Flow (05/11/2026) et du protocole tendon (29/11/2026).
    Affichées sous « Comment faire » dans la séance et dans la séance guidée, dès que le nom de l'exercice correspond.
    Chaque fiche : étapes, ce qu'on doit sentir, erreurs fréquentes, plus facile / plus dur, et ce que ça apporte. */
 (function(){
   "use strict";
+  const TEND = "Protocole tendon : c'est la douleur qui décide, pas la charge. 3/10 maximum pendant (jusqu'à 5/10 accepté si le lendemain matin c'est revenu comme avant). Pire le lendemain matin = on revient d'un palier. Douleur brutale avec un claquement, impossible de monter sur la pointe du pied : tu arrêtes et tu vois un médecin le jour même.";
+  const PLIO = "Les sauts : réception silencieuse, genoux dans l'axe des pieds, jamais sur carrelage ou béton, 2 fois par semaine maximum et jamais 2 jours de suite. Tendon sensible : 3/10 maximum, pas pire le lendemain matin.";
   const BASES = "Les 3 règles de l'Animal Flow : 1) mains bien à plat, doigts écartés, tu pousses le sol (épaules loin des oreilles) ; 2) tu bouges lentement et sans bruit, le contrôle avant la vitesse ; 3) tu respires en continu, tu souffles pendant l'effort.";
   const F = [
     {k: ["beast hold", "la bete", "beast"], t: "Beast hold (la bête)",
@@ -106,7 +108,43 @@
       sentir: "Tout le corps, le cardio qui monte doucement, la concentration.",
       erreurs: ["Courir après le chrono : mieux vaut 3 enchaînements propres que 6 bâclés.", "Bloquer la respiration."],
       facile: "Une pause en bête entre chaque mouvement.", dur: "Plus long (2 à 3 min), ou ajoute le full scorpion.",
-      pour: "Le flow, c'est ce qui rend l'Animal Flow addictif : on sort de la séance plus souple, plus fort et plus léger."}
+      pour: "Le flow, c'est ce qui rend l'Animal Flow addictif : on sort de la séance plus souple, plus fort et plus léger."},
+    {k: ["montee sur la pointe tenue", "isometrie mollet", "mollet isometrique", "montee pointe tenue", "isometric calf raise"], t: "Montée sur la pointe tenue (isométrie)", b: TEND,
+      pas: ["Debout face à un mur ou à côté du rack, le bout des doigts posé pour l'équilibre (pas pour te tenir).", "Monte sur la pointe des pieds à mi-hauteur, genoux tendus, le poids sur le gros orteil et le deuxième.", "Tiens 30 secondes sans bouger, en respirant. Redescends doucement.", "Niveau 1 : sur 2 pieds (3 x 30 sec). Niveau 2 : sur 1 pied (4 x 30 sec), puis avec une charge qui augmente (sac lesté, haltère, barre)."],
+      sentir: "Le mollet qui chauffe et le tendon d'Achille qui travaille, sans douleur vive.",
+      erreurs: ["Monter tout en haut sur la pointe : reste à mi-hauteur.", "La cheville qui part vers l'extérieur (poids sur le petit orteil).", "Se tenir au mur avec les bras.", "Monter la charge alors que la douleur dépasse 3/10."],
+      facile: "2 pieds, sans charge, 20 sec.", dur: "1 pied avec charge (on monte la charge quand c'est 3/10 maximum et rien de plus le lendemain).",
+      pour: "Un tendon douloureux ne se soigne pas au repos : ce maintien le recharge sans le brusquer et calme souvent la douleur."},
+    {k: ["mollet lent 1 jambe", "mollet debout 1 jambe", "mollet 1 jambe", "single leg calf raise"], t: "Mollet lent sur 1 jambe", b: TEND,
+      pas: ["Sur 1 pied, au sol ou l'avant du pied sur une marche, le bout des doigts au mur pour l'équilibre.", "Monte sur la pointe en 3 secondes, le plus haut possible.", "Tiens 1 seconde en haut, puis redescends en 3 secondes.", "4 à 6 séries de 6 à 8, charge sur le dos ou sac lesté quand c'est facile. Fais aussi la version assise (genou plié, charge sur les genoux)."],
+      sentir: "Le mollet et le tendon d'Achille, qui travaillent lentement du début à la fin.",
+      erreurs: ["Aller vite ou rebondir en bas.", "Descendre le talon sous la marche trop tôt : seulement en fin de protocole et sans douleur.", "La cheville qui part sur le côté.", "Plier le genou pour tricher (version debout)."],
+      facile: "Au sol, sans charge, 6 répétitions.", dur: "Avec charge, sur une marche, talon qui descend un peu sous la marche.",
+      pour: "C'est l'exercice lent et lourd qui rend au tendon sa force, étape indispensable avant de ressauter ou de recourir."},
+    {k: ["spanish squat"], t: "Spanish squat", b: TEND,
+      pas: ["Accroche un gros élastique solide au rack, à hauteur de genoux, et passe-le derrière tes 2 genoux.", "Recule jusqu'à ce que l'élastique tire fort, pieds largeur de hanches.", "Descends en squat, tibias verticaux, buste droit : l'élastique retient les genoux.", "Tiens 30 à 45 secondes (isométrie), ou fais des montées-descentes lentes (3 sec / 3 sec)."],
+      sentir: "Les cuisses (quadriceps) qui brûlent, le tendon sous la rotule qui travaille sans douleur vive.",
+      erreurs: ["Les genoux qui avancent : recule davantage.", "S'asseoir trop bas au début.", "Le dos qui s'arrondit.", "Un élastique trop faible."],
+      facile: "Moins profond, 20 sec.", dur: "Plus profond, 45 sec, ou montées-descentes lentes avec charge.",
+      pour: "Le meilleur exercice pour un tendon sous la rotule qui fait mal : il charge fort la cuisse en épargnant le devant du genou."},
+    {k: ["split pogo"], t: "Split pogo", b: PLIO,
+      pas: ["Pieds décalés, un devant l'autre, comme une petite fente haute.", "Petits rebonds sur l'avant des pieds, genoux presque tendus.", "Avance doucement sur 10 mètres, puis change de pied devant.", "Intention basse : on cherche le rythme et la souplesse, pas la hauteur."],
+      sentir: "Les mollets et les tendons d'Achille qui font ressort, en douceur.",
+      erreurs: ["Sauter haut.", "Atterrir sur les talons ou bruyamment.", "Des chaussures sans amorti."],
+      facile: "Sur place, 10 sec.", dur: "3 à 5 x 10 mètres, un peu plus vite.",
+      pour: "Le tout premier étage de sauts pour redonner au tendon son effet ressort."},
+    {k: ["pogo sur 2 pieds", "pogo hops", "pogo"], t: "Pogo", b: PLIO,
+      pas: ["Debout, pieds largeur de hanches, chaussures bien amorties.", "Petits rebonds rapides sur l'avant des pieds, genoux presque tendus.", "Les talons ne touchent pas le sol, les bras aident en rythme.", "Version tendon : intention basse, 3 à 5 x 10 mètres en avançant doucement ; plus tard vers l'avant, l'arrière et les côtés, genoux un peu fléchis."],
+      sentir: "Les mollets qui rebondissent comme un ressort, contacts au sol courts et silencieux.",
+      erreurs: ["Sauter haut au lieu de rebondir.", "Plier beaucoup les genoux.", "Atterrir bruyamment ou sur les talons."],
+      facile: "Sur place, 10 sec.", dur: "Vers l'avant, l'arrière, sur les côtés, puis sur 1 pied.",
+      pour: "Il apprend aux chevilles et aux tendons à rendre l'énergie : utile pour la course, les sauts et le retour au sport."},
+    {k: ["depth jump"], t: "Depth jump", b: PLIO,
+      pas: ["Debout sur une marche ou une caisse stable de 15 cm.", "Avance un pied dans le vide et laisse-toi tomber sur les 2 pieds (pas de saut vers le bas).", "Intention souple : tu amortis la réception et tu tiens 2 sec. Intention raide (plus tard) : tu touches le sol le moins longtemps possible et tu rebondis tout de suite.", "4 séries de 3 sauts, repos complet entre les séries."],
+      sentir: "Les mollets et les cuisses qui encaissent puis rebondissent, sans douleur au tendon.",
+      erreurs: ["Sauter vers le haut en partant de la caisse.", "Genoux qui rentrent à la réception.", "Réception bruyante ou sur les talons.", "Monter la hauteur trop tôt."],
+      facile: "Intention souple, caisse 15 cm, 4 x 2.", dur: "Intention raide, puis caisse plus haute.",
+      pour: "Le dernier étage avant le retour au sport : le tendon apprend à encaisser une vraie réception."}
   ];
   const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\(.*?\)/g, " ").replace(/[^a-z0-9+]+/g, " ").trim();
   const IDX = F.flatMap(f => f.k.map(k => [norm(k), f])).sort((a, b) => b[0].length - a[0].length);
@@ -116,7 +154,7 @@
     return e ? e[1] : null;
   }
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
-  /* fiche HTML (vide si l'exercice n'est pas un mouvement Animal Flow connu) */
+  /* fiche HTML (vide si l'exercice n'est pas un mouvement connu : Animal Flow, protocole tendon du 29/11) */
   window.ficheMouvement = function(nom){
     const f = trouver(nom); if (!f) return "";
     return `<div class="fiche-mvt"><b>Fiche ${esc(f.t)}</b>
@@ -125,7 +163,7 @@
       <p><b>Erreurs à éviter :</b></p><ul>${f.erreurs.map(p => `<li>${esc(p)}</li>`).join("")}</ul>
       <p><b>Plus facile :</b> ${esc(f.facile)}<br><b>Plus dur :</b> ${esc(f.dur)}</p>
       <p><b>Pour toi :</b> ${esc(f.pour)}</p>
-      <p class="small muted">${esc(BASES)}</p></div>`;
+      <p class="small muted">${esc(f.b || BASES)}</p></div>`;
   };
   window.ficheMouvementExiste = nom => !!trouver(nom);
 })();
