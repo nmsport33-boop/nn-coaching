@@ -619,7 +619,7 @@ body.ecran-on .repos{display:none!important}
 .off-stats span{font-size:11px;color:var(--muted)}
 .off-test{display:flex;gap:12px;align-items:center;border-radius:18px;padding:14px;margin-top:14px;border:1px solid rgba(var(--a4r),.45);background:rgba(var(--a4r),.08);box-shadow:0 0 22px rgba(var(--a4r),.12)}
 .off-test .ic{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(var(--a4r),.16);color:var(--a4l);font-size:20px}
-.off-test b{display:block;color:var(--a4l)}.off-test span{font-size:13.5px;color:var(--ink2,var(--ink))}
+.off-test b{display:block;color:var(--a4l)}.frais-card{align-items:flex-start}.frais-btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.off-test span{font-size:13.5px;color:var(--ink2,var(--ink))}
 .off-list{display:flex;flex-direction:column;gap:16px;margin-top:18px}
 .off-card{position:relative;border-radius:24px;padding:20px 18px 18px;background:var(--surface);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 34px rgba(0,0,0,.35);isolation:isolate}
 .off-card.top{border-color:transparent;background:linear-gradient(var(--b0),var(--b0)) padding-box,conic-gradient(from var(--off-a,0deg),var(--a1),var(--a2),var(--a3),var(--a4),var(--a1)) border-box;border:2px solid transparent;box-shadow:0 0 34px rgba(var(--a1r),.22),0 0 60px rgba(var(--a3r),.12)}
@@ -895,6 +895,17 @@ function offresView(m){
     <div class="off-sec-t">Questions fréquentes</div>
     <div class="off-faq">${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}</div>
     <p class="off-foot">Application en version test · NN Coaching</p></section>`;
+}
+/* Participation aux frais de l'appli (02/12/2026) : carte discrète, seulement si Claude a mis members.frais = true.
+   Aucun montant ni paiement en base : la réponse part en note à Nathanael, le règlement se fait en direct. */
+function fraisCard(){
+  const m = S.cur.member; if (!m || !m.frais || S.owner) return "";
+  const rep = S.cur.notes.filter(n => n.auteur === "adherent" && n.frais).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+  if (rep && (rep.frais === "oui" || Date.now() - (rep.at || 0) < 7 * 864e5)) return "";
+  const p = m.prenom ? ", " + esc(m.prenom) : "";
+  return `<section class="sec"><div class="off-test frais-card"><div class="ic">☕</div><div><b>Un petit coup de pouce pour l'appli${p} ?</b>
+    <span>Ton appli tourne grâce à des services en ligne (hébergement, sauvegarde de tes séances, assistant IA) qui coûtent un peu à Nathanael chaque mois. Si tu veux, tu peux participer à ces frais à hauteur de 5 € par mois, à régler directement avec lui. Ton suivi ne change pas, c'est toi qui vois.</span>
+    <div class="frais-btns"><button class="btn sm solid" data-a="frais" data-v="oui" ${S.writeBlocked ? "disabled" : ""}>Je participe</button><button class="btn sm ghost" data-a="frais" data-v="plus-tard" ${S.writeBlocked ? "disabled" : ""}>Plus tard</button></div></div></div></section>`;
 }
 /* Premium offert : tous les adhérents pendant la phase de test, sauf ceux qui paient déjà la formule à distance (Nathanael, 01/11/2026) */
 function premiumOffert(m){ if (!m) return false; const e = aboEtat(m); return !(m.option === "distance" && e.prix && !e.offert); }
@@ -1422,8 +1433,8 @@ function view(){
   const fo = formuleCard(S.cur.member);
   /* épuré (05/11) : l'abonnement ne s'affiche ici que s'il se termine bientôt ; la formule est dans « Offres » */
   const aboAlerte = (() => { const e = aboEtat(S.cur.member); return e.fin && (e.expire || e.jours <= 7) ? abo : ""; })();
-  if (S.tab === "reserver") return pre + aboAlerte + mesRdv() + planning(false);
-  if (S.tab === "seances") return pre + objectifsCard() + rappelBilan() + aboAlerte + heroAdh() + seancesView() + disciplinesCard(DISC_QUI);
+  if (S.tab === "reserver") return pre + fraisCard() + aboAlerte + mesRdv() + planning(false);
+  if (S.tab === "seances") return pre + fraisCard() + objectifsCard() + rappelBilan() + aboAlerte + heroAdh() + seancesView() + disciplinesCard(DISC_QUI);
   if (S.tab === "cycle") return pre + cycleView(S.cur.member, true);
   if (S.tab === "offres") return pre + abo + fo + offresView(S.cur.member);
   return pre;
@@ -2249,6 +2260,9 @@ async function act(a, ds){
       return; }
     case "want-coach": await run(db.collection(`members/${memberId()}/notes`).add({seance: null, auteur: S.owner ? "coach" : "adherent", option: "coache", suivante: false, at: Date.now(),
       texte: "Je suis intéressé·e par les séances coachées en salle. Tu peux me dire comment ça marche ?"}), "Demande envoyée à Nathanael"); return;
+    case "frais": { if (S.owner || (v !== "oui" && v !== "plus-tard")) return;
+      await run(db.collection(`members/${memberId()}/notes`).add({seance: null, auteur: "adherent", frais: v, suivante: false, at: Date.now(),
+        texte: v === "oui" ? "Je veux bien participer aux frais de l'appli, on voit ça ensemble." : "Participation aux frais de l'appli : plus tard."}), v === "oui" ? "Merci ! Nathanael est prévenu." : "Pas de souci, on en reparlera."); return; }
     case "want-offre": { const o = OFFRES.find(x => x.id === v); if (!o || S.owner) return;
       await run(db.collection(`members/${memberId()}/notes`).add({seance: null, auteur: "adherent", offre: o.id, suivante: false, at: Date.now(),
         texte: `Je suis intéressé·e par la formule « ${o.nom} » (${o.prix} € ${o.per}). Tu peux me dire comment on démarre ?`}), "Demande envoyée à Nathanael"); return; }
