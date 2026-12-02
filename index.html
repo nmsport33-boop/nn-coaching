@@ -711,7 +711,7 @@ body.ecran-on .repos{display:none!important}
 <script src="seed-perso.js"></script>
 <script>
 /* ---------- version : un téléphone qui garde une ancienne page se met à jour tout seul ---------- */
-const BUILD = "2026-12-02fin";
+const BUILD = "2026-12-02ordre";
 async function checkBuild(){
   if (location.hostname === "localhost" || Date.now() - (checkBuild.t || 0) < 60000) return; checkBuild.t = Date.now();
   try { const r = await fetch(location.pathname + "?nocache=" + Date.now(), {cache: "no-store"}); const v = (await r.text()).match(/const BUILD ?= ?"([^"]+)"/)?.[1];
@@ -1828,7 +1828,18 @@ function etapes(s){ const out = [];
     if (n >= 2) { for (let t = 1; t <= n; t++) ex.forEach((e, ei) => out.push({bi, ei, t, n, b, e, k: `${bi}-${ei}-t${t}`, a: "rond", ok: rondOn(s, bi, ei, t)})); }
     else ex.forEach((e, ei) => out.push({bi, ei, t: 1, n: 1, b, e, k: `${bi}-${ei}`, a: "coche", ok: !!(s.coches || {})[`${bi}-${ei}`]})); });
   return out; }
+/* 02/12 (Nathanael) : adhérent qui voit tout son cycle (members.toutVisible) → il fait ses séances dans l'ordre des dates.
+   « Commencer » reste fermé tant qu'une séance datée avant celle-ci n'est pas validée en fin de séance (faite, pas entièrement ou pas faite). */
+function aValiderAvant(s){
+  const m = S.cur.member; if (S.owner || !m || m.toutVisible !== true || !s.date || s.statut === "faite") return null;
+  return allSeances().filter(x => x.id !== s.id && x.date && x.statut !== "faite" && !hiddenFor(x) && (x.date < s.date || (x.date === s.date && (x.num || 0) < (s.num || 0))))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.num || 0) - (b.num || 0)))[0] || null;
+}
 function goBtn(sid, s){ const st = etapes(s); if (!st.length) return "";
+  const avant = aValiderAvant(s);
+  if (avant) return `<div class="banner" style="flex-direction:column;align-items:flex-start;border-left:4px solid #f57c00"><b>Valide d'abord ta séance du ${esc(fmtDay(parseIso(avant.date)))}</b>
+    <span class="small">« ${esc(avant.titre || "Séance")} » : dis si elle est faite, pas faite entièrement ou pas faite. Ensuite celle-ci s'ouvre. Tu peux déjà lire ce programme.</span>
+    <button class="btn solid" data-a="open-seance" data-v="${avant.id}">Aller à cette séance ›</button></div>`;
   const fait = st.filter(x => x.ok).length, fini = fait === st.length;
   return `<button class="btn xl ${fini ? "light" : ""}" data-a="go" data-v="${sid}">${fini ? "↺ Revoir la séance" : fait ? "▶ Reprendre la séance" : "▶ Commencer la séance"}</button>`; }
 const mmss = sec => `${Math.floor(sec / 60)}:${pad(sec % 60)}`;
@@ -2172,6 +2183,7 @@ async function act(a, ds){
     case "open-seance": S.sheet = {type:"seance", sid:v}; S.edit = false; S.confirmDel = null; return;
     case "close": S.sheet = null; S.edit = false; return;
     case "go": { const s = S.cur.seances[v]; if (!s) return; const st = etapes(s);
+      { const av = aValiderAvant({id: v, ...s}); if (av) { toast("Valide d'abord ta séance du " + fmtDay(parseIso(av.date)) + "."); return; } }
       S.go = {sid: v, vu: s.focus, i: st.every(x => x.ok) ? 0 : st.findIndex(x => !x.ok)};
       /* avant la 1re étape : une douleur depuis la dernière séance ? (adhérent seulement) */
       if (!S.owner && !s.avant && !st.some(x => x.ok) && derniereFaite(s.num)) S.go.check = true;
