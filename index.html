@@ -695,7 +695,7 @@ body.ecran-on .repos{display:none!important}
 <script src="seed-perso.js"></script>
 <script>
 /* ---------- version : un téléphone qui garde une ancienne page se met à jour tout seul ---------- */
-const BUILD = "2026-11-11ord";
+const BUILD = "2026-12-02int";
 async function checkBuild(){
   if (location.hostname === "localhost" || Date.now() - (checkBuild.t || 0) < 60000) return; checkBuild.t = Date.now();
   try { const r = await fetch(location.pathname + "?nocache=" + Date.now(), {cache: "no-store"}); const v = (await r.text()).match(/const BUILD ?= ?"([^"]+)"/)?.[1];
@@ -2700,7 +2700,7 @@ function startData(isCoach, cid){
 <script src="fiches-mouvements.js?v=2026-11-29t"></script>
 <script src="plus.js?v=2026-11-10test"></script>
 <script src="ia.js?v=2026-11-03c"></script>
-<script src="finisher.js?v=2026-11-05a"></script>
+<script src="finisher.js?v=2026-12-02int"></script>
 <script src="eveil.js?v=2026-11-03d"></script>
 <script src="cle.js?v=2026-11-05a"></script>
 </body>

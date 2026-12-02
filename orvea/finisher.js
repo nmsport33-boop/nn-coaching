@@ -1,4 +1,6 @@
-/* © Nathanael Neuville. Minuteur automatique des finishers (Tabata, EMOM, AMRAP, circuits en temps).
+/* © Nathanael Neuville. Minuteur automatique des finishers (Tabata, EMOM, AMRAP, circuits en temps)
+   et minuteur d'intervalles d'un exo (02/12/2026) : exo.minuteur = {effort, repos, rounds, prep?, cycles?, reposCycles?, consigne?, titre?}
+   réglé à l'avance dans la séance ; il s'ouvre tout seul quand la séance guidée arrive sur l'exo.
    Un seul GO : préparation 10 s, effort / repos / tours enchaînés tout seuls, bips 3-2-1, voix, coches automatiques.
    Se branche sur la séance guidée sans la modifier (renderGo et act sont enveloppés). */
 (function () {
@@ -57,6 +59,52 @@
   }
   window.planFin = planFin;
 
+  /* --- minuteur d'intervalles d'un exo ---
+     exo.minuteur = {effort: 30, repos: 15, rounds: 8, prep: 10, cycles: 2, reposCycles: 180, consigne: "4½ navettes en 30\"", titre: "Navettes"}
+     Si le bloc a des tours (« 2 séries »), chaque tour = une série de rounds, et le repos du bloc sert de repos entre les séries.
+     Sinon : « cycles » séries d'affilée, séparées par « reposCycles » secondes. */
+  const sec = v => { v = Number(v); return isFinite(v) && v >= 0 ? Math.round(v) : 0; };
+  function cfgInt(e) { const m = e && e.minuteur; if (!m || typeof m !== "object") return null;
+    const effort = sec(m.effort); if (effort < 3) return null;
+    return {effort, repos: sec(m.repos), rounds: Math.min(60, Math.max(1, sec(m.rounds) || 1)), prep: m.prep == null ? 10 : sec(m.prep),
+      cycles: Math.min(20, Math.max(1, sec(m.cycles) || 1)), reposCycles: sec(m.reposCycles), consigne: m.consigne || "", titre: m.titre || ""}; }
+  window.cfgInt = cfgInt;
+  const tps = v => v < 60 ? `${v}"` : `${Math.floor(v / 60)}'${v % 60 ? pad(v % 60) : ""}`;
+  function planInt(s, x) {
+    const m = x && !x.ok && cfgInt(x.e); if (!m) return null;
+    const enTours = x.n >= 2, C = enTours ? 1 : m.cycles, P = [];
+    const serie = c => enTours ? {c: x.t, C: x.n} : {c, C};
+    for (let c = 1; c <= C; c++) {
+      for (let r = 1; r <= m.rounds; r++) {
+        P.push(Object.assign({ph: "go", sec: m.effort, e: x.e, r, R: m.rounds, lbl: `Effort ${r} / ${m.rounds}`}, serie(c)));
+        if (r < m.rounds && m.repos > 0) P.push(Object.assign({ph: "rest", sec: m.repos, e: x.e, r: r + 1, R: m.rounds, lbl: "Repos"}, serie(c))); }
+      if (c < C && m.reposCycles > 0) P.push(Object.assign({ph: "rest", sec: m.reposCycles, e: x.e, r: 1, R: m.rounds, lbl: "Repos entre les séries", long: true}, serie(c + 1))); }
+    P.unshift(Object.assign({ph: "pret", sec: m.prep || 0, e: x.e, r: 1, R: m.rounds, lbl: "Prépare-toi"}, serie(1)));
+    const ser = enTours ? ` · série ${x.t} / ${x.n}` : C > 1 ? ` × ${C} séries, ${tps(m.reposCycles)} entre` : "";
+    return {mode: "int", titre: m.titre || `Intervalles ${tps(m.effort)} / ${tps(m.repos)}`, m, k: x.k, bi: x.bi, ei: x.ei, P,
+      info: `${tps(m.effort)} d'effort, ${tps(m.repos)} de repos, ${m.rounds} fois${ser}`, total: P.reduce((a, p) => a + p.sec, 0)}; }
+  window.planInt = planInt;
+  /* journal : chaque passage au minuteur est gardé dans la séance (minuteurs["bi-ei"]) pour le coach et pour « Dernières fois » */
+  function journal(f, complet) { if (!f || f.mode !== "int" || f.logged) return; f.logged = true;
+    const faits = f.P.slice(0, f.pi + (complet ? 1 : 0)).filter(p => p.ph === "go").length, total = f.P.filter(p => p.ph === "go").length;
+    if (!faits && !complet) return;
+    const p0 = f.P[0], entry = {at: Date.now(), faits, total, complet: !!complet, serie: p0.c, series: p0.C, duree: Math.round((Date.now() - f.t0) / 1000),
+      effort: f.m.effort, repos: f.m.repos};
+    const s = S.cur.seances[f.sid], key = `${f.bi}-${f.ei}`; if (!s) return;
+    s.minuteurs = Object.assign({}, s.minuteurs, {[key]: [...((s.minuteurs || {})[key] || []), entry]});
+    try { S.db.doc(`members/${memberId()}/seances/${f.sid}`).update(new firebase.firestore.FieldPath("minuteurs", key), firebase.firestore.FieldValue.arrayUnion(entry)).catch(() => {}); } catch (e) {} }
+  /* « Dernières fois » : les passages au minuteur de cet exo (même nom), toutes séances confondues */
+  function histo(nom) { const out = [], low0 = low(nom);
+    Object.values(S.cur.seances || {}).forEach(s => (s.blocs || []).forEach((b, bi) => (b.exos || []).forEach((e, ei) => {
+      if (low(e.n) !== low0) return; ((s.minuteurs || {})[`${bi}-${ei}`] || []).forEach(j => out.push(j)); })));
+    return out.sort((a, b) => b.at - a.at); }
+  const jour = t => { const d = new Date(t); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`; };
+  function journalHtml(e) { const m = cfgInt(e); if (!m) return "";
+    const h = histo(e.n).slice(0, 4);
+    return `<div class="int-info">⏱ <b>Minuteur réglé</b> : ${esc(tps(m.effort))} d'effort, ${esc(tps(m.repos))} de repos, ${m.rounds} fois${m.cycles > 1 ? `, ${m.cycles} séries` : ""}. Il se lance tout seul.
+      ${h.length ? `<div class="int-j"><span>Journal</span>${h.map(j => `<i class="${j.complet ? "ok" : ""}">${jour(j.at)}${j.series > 1 ? ` · série ${j.serie}` : ""} : ${j.faits}/${j.total} ${j.complet ? "✓" : "(arrêté)"}</i>`).join("")}</div>` : ""}</div>`; }
+  window.journalMinuteur = journalHtml;
+
   /* --- son : sur iPhone, jouer même en mode silencieux (Safari 17+) --- */
   /* « ambient » : nos bips se mélangent à la musique (Bluetooth, Spotify…) sans la couper. « playback » coupait la musique. */
   try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch (e) {}
@@ -88,12 +136,17 @@
   function parle(txt, vite) { try { const v = window.speechSynthesis; if (!v || !txt) return; v.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = "fr-FR"; if (voix) u.voice = voix; u.rate = vite ? 1.25 : 1.08; u.pitch = 1.05; u.volume = 1; v.speak(u); } catch (e) {} }
   const ENC = ["Allez, on lâche rien !", "Tiens bon !", "Plus que dix secondes !", "Encore un peu !"];
   function annonce(p) { if (!p) return;
+    if (S.fin && S.fin.mode === "int") {
+      if (p.ph === "pret") return parle("Prépare-toi" + (p.e ? ". " + p.e.n : ""));
+      if (p.ph === "rest") return parle(p.long ? `Repos entre les séries, ${Math.round(p.sec / 60) || 1} minute${p.sec >= 120 ? "s" : ""}. Marche.` : p.sec >= 8 ? "Repos" : "");
+      return parle(p.r === 1 ? "Top départ !" : p.r === p.R ? "Dernier effort !" : "Go !"); }
     if (p.ph === "pret") parle("Prépare-toi" + (p.e ? ". " + p.e.n : ""));
     else if (p.ph === "rest") parle(p.lbl === "Change de côté" ? "Change de côté" : p.lbl === "Exo suivant" ? "Exo suivant" + (p.e ? ", " + p.e.n : "") : "Repos" + (p.e ? ". Ensuite, " + p.e.n : ""));
     else parle(p.liste ? "Top départ ! Un max de tours" : "Top départ !" + (p.e ? " " + p.e.n : "")); }
   /* chaque seconde : 3-2-1 parlé + bip, rappels pendant l'effort */
   function seconde(f, p, left) {
     if (left <= 3) { SON.tic(); parle(["", "Un", "Deux", "Trois"][left], true); pulse(); return; }
+    if (f.mode === "int") { if (p.long && left === 10) { SON.alerte(); parle("Dix secondes, mets-toi en place"); } return; }
     if (p.ph !== "go") return;
     if (left === 10 && p.sec >= 25) { SON.alerte(); parle("Plus que dix secondes !"); }
     else if (p.sec >= 40 && left === Math.round(p.sec / 2)) parle(f.mode === "amrap" ? "Moitié du temps, continue !" : "Moitié, on lâche rien !");
@@ -101,13 +154,17 @@
   function pulse() { document.querySelectorAll(".fx-t").forEach(el => { el.classList.remove("tic"); void el.offsetWidth; el.classList.add("tic"); }); }
 
   /* --- moteur --- */
-  function finGo(sid, bi) { const s = S.cur.seances[sid], p = s && planFin(s, Number(bi)); if (!p) return;
-    try { if (S.repos) stopRepos(); } catch (e) {} try { if (S.chrono) stopChrono(); } catch (e) {} reveil();
-    S.fin = {sid, bi: Number(bi), mode: p.mode, titre: p.titre, P: p.P, pi: 0, fin: Date.now() + p.P[0].sec * 1000, bip: 99, pause: null};
+  function finGo(sid, bi, k, attente) { const s = S.cur.seances[sid]; if (!s) return;
+    const x = k ? etapes(s).find(y => y.k === k) : null, p = x ? planInt(s, x) : planFin(s, Number(bi)); if (!p) return;
+    try { if (S.repos) stopRepos(); } catch (e) {} try { if (S.chrono) stopChrono(); } catch (e) {} if (!attente) reveil();
+    S.fin = {sid, bi: Number(p.bi), ei: p.ei, k: p.k, m: p.m, mode: p.mode, titre: p.titre, info: p.info, P: p.P, pi: 0, fin: Date.now() + p.P[0].sec * 1000, bip: 99, pause: null, t0: Date.now()};
+    if (attente) { S.fin.attente = true; S.fin.pause = p.P[0].sec * 1000; vue(); return tick(); }
     SON.go(); annonce(p.P[0]); tick(); }
+  function demarre() { const f = S.fin; if (!f) return; reveil(); f.attente = false; f.t0 = Date.now(); f.fin = Date.now() + f.pause; f.pause = null; f.bip = 99;
+    if (f.P[0].sec <= 0) return suivant(); SON.go(); annonce(f.P[f.pi]); render(); }
   /* à chaque retour sur l'appli, on réveille le son */
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.fin) reveil0(); });
-  function stop() { S.fin = null; clearInterval(S.finH); S.finH = null; try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
+  function stop() { if (S.fin && !S.fin.attente) journal(S.fin, false); S.fin = null; clearInterval(S.finH); S.finH = null; try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
   function tick() { const f = S.fin; if (!f) { clearInterval(S.finH); S.finH = null; return; }
     if (!S.finH) S.finH = setInterval(tick, 200);
     if (f.pause != null) return;
@@ -123,9 +180,15 @@
   function suivant() { const f = S.fin; if (!f) return; marque(f.P[f.pi]); f.pi++; f.bip = 99;
     if (f.pi >= f.P.length) return fini();
     const p = f.P[f.pi]; f.fin = Date.now() + p.sec * 1000; (p.ph === "go" ? SON.go : p.lbl === "Change de côté" ? SON.cote : SON.repos)(); annonce(p);
-    if (p.k || (p.ph === "rest" && p.e)) { const st = etapes(S.cur.seances[f.sid]), y = st.find(z => z.k === p.k) || st.find(z => !z.ok && z.bi === f.bi); if (y) try { focusSur(f.sid, y.k); } catch (e) {} }
+    if (f.mode !== "int" && (p.k || (p.ph === "rest" && p.e))) { const st = etapes(S.cur.seances[f.sid]), y = st.find(z => z.k === p.k) || st.find(z => !z.ok && z.bi === f.bi); if (y) try { focusSur(f.sid, y.k); } catch (e) {} }
     render(); }
-  function fini() { const f = S.fin, s = S.cur.seances[f.sid], b = s && s.blocs[f.bi]; stop();
+  function fini() { const f = S.fin, s = S.cur.seances[f.sid], b = s && s.blocs[f.bi];
+    if (f.mode === "int") { f.pi = f.P.length - 1; journal(f, true); S.fin = null; clearInterval(S.finH); S.finH = null;
+      const n = f.P.filter(p => p.ph === "go").length, p0 = f.P[0];
+      parle(p0.C > 1 && p0.c < p0.C ? `Série ${p0.c} terminée, bravo` : "Terminé, bravo !");
+      toast(`⏱ ${n} efforts sur ${n} : bravo !${p0.C > 1 ? ` Série ${p0.c} / ${p0.C}.` : ""}`);
+      try { return faireEtape(f.sid, f.k); } catch (e) { return render(); } }
+    stop();
     if (s) { const st = etapes(s), first = st.findIndex(y => !y.ok);
       if (S.go && S.go.sid === f.sid) { S.go.i = first < 0 ? st.length - 1 : first; if (first < 0) S.go.fin = true; }
       try { if (seanceFinie(s)) finSeance(); else if (b) bravoBloc(b); } catch (e) {}
@@ -137,7 +200,27 @@
   function maj() { const f = S.fin, p = f.P[f.pi], ms = f.pause != null ? f.pause : f.fin - Date.now(), l = Math.max(0, Math.ceil(ms / 1000));
     majRing("fin", ms / (p.sec * 1000), txt(l)); document.querySelectorAll(".fin-tot").forEach(b => b.textContent = mmss(Math.ceil(reste(f)))); }
 
-  function vue() { const f = S.fin, el = $("go"), p = f.P[f.pi], s = S.cur.seances[f.sid], b = s.blocs[f.bi];
+  function vueInt() { const f = S.fin, el = $("go"), p = f.P[f.pi], m = f.m;
+    const ms = f.pause != null ? f.pause : f.fin - Date.now(), l = Math.max(0, Math.ceil(ms / 1000)), pct = Math.round(f.pi / Math.max(1, f.P.length - 1) * 100);
+    const resteR = p.ph === "go" ? p.R - p.r + 1 : p.R - p.r + 1, resteS = p.C - p.c + 1;
+    const nx = f.P[f.pi + 1];
+    const mot = f.attente ? "Prêt ?" : p.ph === "pret" ? "Prépare-toi" : p.ph === "rest" ? (p.long ? "Repos séries" : "Repos") : "Effort";
+    const sous = f.attente ? `<div class="ix-cfg"><div><span>Préparer</span><b>${mmss(m.prep)}</b></div><div class="g"><span>Effort</span><b>${mmss(m.effort)}</b></div><div class="r"><span>Repos</span><b>${mmss(m.repos)}</b></div><div><span>Fois</span><b>${m.rounds}</b></div>${p.C > 1 ? `<div><span>Série</span><b>${p.c}/${p.C}</b></div>` : ""}</div>`
+      : p.ph === "go" && nx && nx.ph === "rest" ? `<div class="ix-strip r">${nx.long ? "Repos séries" : "Repos"} <b>${mmss(nx.sec)}</b></div>`
+      : p.ph !== "go" && nx && nx.ph === "go" ? `<div class="ix-strip g">Effort <b>${mmss(nx.sec)}</b></div>` : "";
+    const exo = p.e ? `<div class="fx-exo"><b>${esc(p.e.n)}</b><i>${esc(m.consigne || p.e.d || "")}</i></div>` : "";
+    el.innerHTML = `<div class="finx ix ${f.attente ? "pret attente" : p.ph}${p.long ? " long" : ""}${f.pause != null && !f.attente ? " pause" : ""}"><div class="fx-top"><button class="fx-x" data-a="fin-x" aria-label="Fermer le minuteur">✕</button>
+        <div class="fx-titre">${esc(f.titre)}<span>${f.attente ? esc(f.info) : `Reste <b class="fin-tot">${mmss(Math.ceil(reste(f)))}</b>`}</span></div>${f.attente ? `<span class="fx-x vide"></span>` : `<button class="fx-x" data-a="fin-skip" aria-label="Passer">⏭</button>`}</div>
+      <div class="fx-bar"><i style="width:${f.attente ? 0 : pct}%"></i></div>
+      <div class="fx-main"><div class="ix-g"><div class="fx-mot">${esc(mot)}</div>${exo}</div><div class="ix-d"><div class="fx-t fin-t">${mmss(l)}</div>${sous}</div></div>
+      <div class="fx-bas"><div class="fx-cpt"><b>${resteR}</b><span>${resteR > 1 ? "efforts restants" : "dernier effort"}</span></div>
+        <button class="fx-play${f.attente ? " big" : ""}" data-a="fin-pause" aria-label="${f.pause != null ? "Démarrer" : "Pause"}">${f.pause != null ? "▶" : "❚❚"}</button>
+        <div class="fx-cpt"><b>${resteS}</b><span>${p.C > 1 ? (resteS > 1 ? "séries restantes" : "dernière série") : "série"}</span></div></div>
+      ${f.attente ? `<button class="fx-stop" data-a="fin-sans" data-v="${esc(f.sid)}" data-k="${esc(f.k)}">Faire sans le minuteur</button>` : `<button class="fx-stop" data-a="fin-stop">Arrêter le minuteur</button>`}</div>`;
+    el.hidden = false; document.body.classList.add("going"); }
+
+  function vue() { const f = S.fin; if (f.mode === "int") return vueInt();
+    const el = $("go"), p = f.P[f.pi], s = S.cur.seances[f.sid], b = s.blocs[f.bi];
     const ms = f.pause != null ? f.pause : f.fin - Date.now(), l = Math.max(0, Math.ceil(ms / 1000));
     const gos = f.P.filter(q => q.ph === "go"), iGo = f.P.slice(0, f.pi + 1).filter(q => q.ph === "go").length, pct = Math.round((f.pi + 1) / f.P.length * 100);
     const resteGo = gos.length - iGo + (p.ph === "go" ? 1 : 0), nx = f.P.slice(f.pi + 1).find(q => q.ph === "go");
@@ -169,18 +252,30 @@
       if (!g || !s || g.stop || g.check || g.fin) return;
       const st = etapes(s), x = st[g.i]; if (!x || x.ok) return;
       const btn = $("go").querySelector(".go-bas .go-fait"); if (!btn || btn.classList.contains("deja")) return;
+      const pi = planInt(s, x);
+      if (pi) {   /* exo réglé au minuteur : il s'ouvre tout seul en arrivant dessus (une fois), un seul ▶ pour démarrer */
+        const vu = S.intVu || (S.intVu = {}), cle = g.sid + "|" + x.k, occupe = (S.repos && S.repos.sid === g.sid && S.repos.fin > Date.now()) || S.chrono || S.ecran;
+        if (!vu[cle] && !occupe) { vu[cle] = true; return finGo(g.sid, x.bi, x.k, true); }
+        btn.outerHTML = `<button class="go-fait gofin gint" data-a="fin-int" data-v="${esc(g.sid)}" data-k="${esc(x.k)}"><b>▶</b>Minuteur<small>${mmss(pi.total)}</small></button>`;
+        const sans = $("go").querySelector(".go-sans"); if (!sans) $("go").querySelector(".go-bas")?.insertAdjacentHTML("afterend", `<button class="btn link go-sans" data-a="go-fait" data-v="${esc(g.sid)}" data-k="${x.k}">Cocher sans le minuteur</button>`);
+        return; }
       const p = planFin(s, x.bi); if (!p) return;
       btn.outerHTML = `<button class="go-fait gofin" data-a="fin-go" data-v="${esc(g.sid)}" data-k="${x.bi}"><b>▶</b>GO ${esc(p.titre)}<small>${mmss(p.total)}</small></button>`;
       const card = $("go").querySelector(".go-card"); if (card) card.insertAdjacentHTML("beforeend", `<div class="fin-auto">⏱ Minuteur automatique : ${esc(p.info)}. Un seul GO, tout s'enchaîne avec des bips.</div>`);
       const sans = $("go").querySelector(".go-sans"); if (!sans) $("go").querySelector(".go-bas")?.insertAdjacentHTML("afterend", `<button class="btn link go-sans" data-a="go-fait" data-v="${esc(g.sid)}" data-k="${x.k}">Cocher sans le minuteur</button>`);
     } catch (e) {}
   };
+  if (typeof chargeRow === "function") { const cr0 = chargeRow;
+    chargeRow = function (s, sid, bi, ei, e) { let h = cr0.apply(this, arguments); try { h += journalHtml(e); } catch (er) {} return h; }; }
   const act0 = act;
   act = async function (a, ds) {
     if (a === "fin-go") return finGo(ds.v, ds.k);
+    if (a === "fin-int") return finGo(ds.v, null, ds.k, true);
+    if (a === "fin-sans") { if (S.fin) { S.fin = null; clearInterval(S.finH); S.finH = null; } return act0.call(this, "go-fait", {v: ds.v, k: ds.k}); }
     if (a === "fin-stop") { stop(); return; }
+    if (a === "fin-x") { stop(); return; }   /* minuteur fermé : retour à la carte de l'exo (bouton ▶ Minuteur pour le rouvrir) */
     if (a === "fin-skip") { if (S.fin) { if (S.fin.pause != null) S.fin.pause = null; suivant(); } return; }
-    if (a === "fin-pause") { const f = S.fin; if (!f) return; if (f.pause != null) { f.fin = Date.now() + f.pause; f.pause = null; } else { f.pause = Math.max(0, f.fin - Date.now()); try { speechSynthesis.cancel(); } catch (e) {} } return; }
+    if (a === "fin-pause") { const f = S.fin; if (!f) return; if (f.attente) return demarre(); if (f.pause != null) { f.fin = Date.now() + f.pause; f.pause = null; } else { f.pause = Math.max(0, f.fin - Date.now()); try { speechSynthesis.cancel(); } catch (e) {} } return; }
     if (a === "go-close" && S.fin) stop();
     return act0.apply(this, arguments);
   };
@@ -211,6 +306,28 @@
 .finx{animation:fxflash .45s ease-out}@keyframes fxflash{0%{filter:brightness(1.6)}100%{filter:none}}
 .finx.go .fx-mot{animation:fxmot .6s ease-out}@keyframes fxmot{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
 @media (prefers-reduced-motion: reduce){.fx-t.tic,.finx,.finx.go .fx-mot{animation:none}}
-.fx-stop{border:0;background:none;color:inherit;opacity:.7;font-weight:700;padding:12px;font-size:14px}`;
+.fx-stop{border:0;background:none;color:inherit;opacity:.7;font-weight:700;padding:12px;font-size:14px}
+.go-fait.gint{background:radial-gradient(circle at 35% 30%,#c9ffd9,#2fd47e 45%,#13804a);color:#0b0f14;box-shadow:0 0 0 6px rgba(47,212,126,.16),0 0 40px rgba(47,212,126,.5)}
+.int-info{margin-top:10px;font-size:13px;line-height:1.45;color:var(--muted);border-top:1px solid rgba(var(--ov),.08);padding-top:8px}.int-info b{color:var(--ink,inherit)}
+.int-j{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}.int-j span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:800}
+.int-j i{font-style:normal;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(var(--ov),.08)}.int-j i.ok{background:rgba(47,212,126,.18)}
+.finx.ix.rest.long{background:#e2483f}.fx-x.vide{background:none}
+.ix .fx-main{gap:4px}.ix-g,.ix-d{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.ix .fx-exo i{font-size:15px;max-width:34ch}
+.ix-strip{margin-top:6px;padding:8px 18px;border-radius:14px;font-family:var(--display);font-weight:900;text-transform:uppercase;letter-spacing:.05em;font-size:clamp(18px,5.5vw,26px);color:#fff}
+.ix-strip b{font-variant-numeric:tabular-nums;margin-left:6px}.ix-strip.r{background:#d93838}.ix-strip.g{background:#14995a}
+.ix-cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;width:min(420px,100%);margin-top:8px}
+.ix-cfg div{display:flex;flex-direction:column;align-items:center;padding:8px 4px;border-radius:12px;background:rgba(0,0,0,.12)}
+.ix-cfg div.g{background:#2fd47e}.ix-cfg div.r{background:#ff6b6b}.ix-cfg span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;opacity:.75}
+.ix-cfg b{font-family:var(--display);font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
+.fx-play.big{width:104px;height:104px;font-size:38px;animation:fxpulse 1.4s ease-in-out infinite}@keyframes fxpulse{50%{transform:scale(1.08)}}
+.ix.attente .fx-t{font-size:clamp(64px,22vw,140px);opacity:.85}
+@media (orientation: landscape) and (max-height: 600px){
+  .ix .fx-top{padding:4px 14px 0}.ix .fx-x{width:36px;height:36px;font-size:16px}.ix .fx-main{flex-direction:row;gap:4vw;justify-content:center;overflow:hidden}
+  .ix .fx-t{font-size:min(26vw,40vh)}.ix .fx-mot{font-size:min(8vw,12vh)}.ix .fx-exo b{font-size:min(4vw,6vh)}.ix .fx-exo i{font-size:13px}
+  .ix-strip{font-size:min(4vw,7vh);padding:4px 14px;margin-top:0}.ix .ix-g{max-width:42vw}
+  .ix .fx-bas{padding:6px 16px 2px}.ix .fx-cpt b{font-size:min(7vw,11vh)}.ix .fx-play{width:64px;height:64px;font-size:24px}.ix .fx-stop{padding:4px;font-size:12px}
+  .ix.attente .fx-t{font-size:min(16vw,30vh)}.ix-cfg b{font-size:18px}}
+@media (prefers-reduced-motion: reduce){.fx-play.big{animation:none}}`;
   document.head.appendChild(css);
 })();
