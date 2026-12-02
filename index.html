@@ -695,7 +695,7 @@ body.ecran-on .repos{display:none!important}
 <script src="seed-perso.js"></script>
 <script>
 /* ---------- version : un téléphone qui garde une ancienne page se met à jour tout seul ---------- */
-const BUILD = "2026-11-11ord";
+const BUILD = "2026-12-02apt";
 async function checkBuild(){
   if (location.hostname === "localhost" || Date.now() - (checkBuild.t || 0) < 60000) return; checkBuild.t = Date.now();
   try { const r = await fetch(location.pathname + "?nocache=" + Date.now(), {cache: "no-store"}); const v = (await r.text()).match(/const BUILD ?= ?"([^"]+)"/)?.[1];
@@ -1149,12 +1149,13 @@ const opt = (k, f, v, l, multi, hot) => { const cur = d(k + f, undefined), on = 
 const scale10 = (k, f, hot) => `<div class="scale">${Array.from({length: 11}, (_, i) => `<button type="button" class="${d(k + f) === i ? "on" : ""} ${hot && i > 3 ? "hot" : ""}" data-a="scale" data-f="${k + f}" data-v="${i}">${i}</button>`).join("")}</div>`;
 /* brouillon pré-rempli avec ce qui est déjà enregistré */
 function bqInit(k, b){ if (S.drafts[k + "init"]) return; S.drafts[k + "init"] = true;
-  for (const f of ["douleur","zones","intensite","sensation","fatigue","alertes","comm"]) if (b?.[f] !== undefined && !((k + f) in S.drafts)) S.drafts[k + f] = Array.isArray(b[f]) ? [...b[f]] : b[f]; }
+  for (const f of ["douleur","zones","intensite","sensation","fatigue","alertes","comm"]) if (b?.[f] !== undefined && !((k + f) in S.drafts)) S.drafts[k + f] = Array.isArray(b[f]) ? [...b[f]] : b[f];
+  window.NNA?.perfInit(k, b); }
 function bilanResume(b){
   if (!b) return "";
   const al = alertesOf(b).map(x => lblOf(BQ.alertes, x));
   return `<span>${b.douleur === "oui" ? `Douleur <b>${b.intensite ?? "?"}/10</b> : ${esc((b.zones || []).join(", "))}` : "Pas de douleur anormale"} · ${esc(lblOf(BQ.sensation, b.sensation))} · fatigue ${esc(lblOf(BQ.fatigue, b.fatigue).toLowerCase())}</span>
-    ${al.length ? `<span style="color:var(--warn);font-weight:700">⚠ ${esc(al.join(", "))}</span>` : ""}${b.comm ? `<span>« ${esc(b.comm)} »</span>` : ""}`;
+    ${al.length ? `<span style="color:var(--warn);font-weight:700">⚠ ${esc(al.join(", "))}</span>` : ""}${b.comm ? `<span>« ${esc(b.comm)} »</span>` : ""}${window.NNA ? NNA.perfResume(b) : ""}`;
 }
 function bilanSection(sid, s){
   const coach = S.owner, b = s.bilan, k = "bq." + sid + ".";
@@ -1178,6 +1179,7 @@ function bilanSection(sid, s){
     <label class="f">2. Comment tu t'es senti·e ?</label><div class="opts">${BQ.sensation.map(([v, l]) => opt(k, "sensation", v, l)).join("")}</div>
     <label class="f">3. Ta fatigue maintenant ?</label><div class="opts">${BQ.fatigue.map(([v, l]) => opt(k, "fatigue", v, l)).join("")}</div>
     ${al.length ? `<label class="f">4. Un de ces signes ?</label><div class="opts">${al.map(([v, l]) => opt(k, "alertes", v, l, true, true)).join("")}${opt(k, "alertes", "aucune", "Aucun", true)}</div>` : ""}
+    ${window.NNA ? NNA.perfHTML(sid, s, k) : ""}
     <label class="f">Un mot pour Nathanael ? (facultatif)<textarea rows="2" maxlength="300" data-d="${k}comm" placeholder="Ex. le squat m'a gêné au genou, trop facile, trop long…">${esc(d(k + "comm", ""))}</textarea></label>
     <button class="btn solid" data-a="save-bilan" data-v="${sid}" ${S.writeBlocked ? "disabled" : ""}>Envoyer mes réponses</button></div></section>`;
 }
@@ -1189,6 +1191,7 @@ async function saveBilan(sid){
     if (!b.zones.length) return toast("Indique où tu as eu mal."); if (b.intensite === undefined) return toast("Indique ta douleur sur 10."); }
   if (!b.sensation) return toast("Réponds à la question 2."); if (!b.fatigue) return toast("Réponds à la question 3.");
   if (!b.alertes.length) { if (alertesPour(b.zones).length) return toast("Question 4 : coche « Aucun » si tu n'as aucun de ces signes."); b.alertes = ["aucune"]; }
+  if (window.NNA) { const pf = NNA.perfLire(s, k); if (pf.err) return toast(pf.err); if (pf.perf) b.perf = pf.perf; }
   b.at = Date.now(); b.par = S.owner ? "coach" : "adherent";
   const maj = {bilan: b}; if (s.statut !== "faite") maj.statut = "faite";
   if (await run(S.db.doc(`members/${memberId()}/seances/${sid}`).update(maj), bilanAlerte({bilan: b}) ? "Réponses envoyées. Nathanael est prévenu." : "Merci ! Réponses envoyées 👍")) clearDrafts(k);
@@ -2698,7 +2701,8 @@ function startData(isCoach, cid){
 
 </script>
 <script src="fiches-mouvements.js?v=2026-11-29t"></script>
-<script src="plus.js?v=2026-11-10test"></script>
+<script src="aptitudes.js?v=2026-12-02apt"></script>
+<script src="plus.js?v=2026-12-02apt"></script>
 <script src="ia.js?v=2026-11-03c"></script>
 <script src="finisher.js?v=2026-11-05a"></script>
 <script src="eveil.js?v=2026-11-03d"></script>

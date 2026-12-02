@@ -10,7 +10,7 @@
    Cibles réglées par le coach : members/<id>.nutrition {kcal, p, g, l, mot}. */
 (function(){
 "use strict";
-const P = {seg: "muscles", vue: "face", muscle: null, periode: "faites", nutDay: null, photos: null, photosErr: null, sheet: null, wz: null, introLater: false};
+const P = {seg: "progres", vue: "face", muscle: null, periode: "faites", nutDay: null, photos: null, photosErr: null, sheet: null, wz: null, introLater: false};
 const DATA_TYPES = ["jour", "mesure", "profil", "gouts", "courses"];
 window.NN_DATA_TYPES = DATA_TYPES;
 const today = () => iso(new Date());
@@ -488,7 +488,7 @@ function accueil(){
   const h = new Date().getHours(), salut = h < 12 ? "Bonjour" : h < 18 ? "Salut" : "Bonsoir";
   const wk = semaine(), faites = wk.filter(x => x.faite).length, prevues = wk.filter(x => x.prevue).length;
   return `<section class="sec px-hello"><span class="eyebrow">${esc(fmtLong(new Date()))}</span><h2 class="px-h1">${salut} ${esc(m.prenom || "")} 👋</h2></section>
-  ${objectifsCard()}${rappelBilan()}${heroAdh()}
+  ${objectifsCard()}${rappelBilan()}${heroAdh()}${window.NNA ? NNA.carteAccueil() : ""}
   <section class="sec"><div class="sec-h"><h2>Ta semaine</h2><span class="small muted">${faites}/${Math.max(prevues, p.seances)} séances</span></div>
     <div class="card">${weekStrip(null)}</div>
     ${cartes.map(seanceCard).join("") || `<div class="empty">Nathanael prépare tes séances. Elles apparaîtront ici.</div>`}
@@ -698,8 +698,9 @@ function photoSheet(){
 
 /* ================= Corps ================= */
 function corps(){
-  const tabs = [["muscles", "Muscles"], ["forme", "Forme"], ["mesures", "Mensurations"], ["photos", "Photos"]];
+  const tabs = [["progres", "Progrès"], ["muscles", "Muscles"], ["forme", "Forme"], ["mesures", "Mensurations"], ["photos", "Photos"]];
   let body = "";
+  if (P.seg === "progres") body = window.NNA ? NNA.vue() : "";
   if (P.seg === "muscles") body = vueMuscles();
   if (P.seg === "forme") body = vueForme();
   if (P.seg === "mesures") body = vueMesures();
@@ -1042,7 +1043,7 @@ window.renderTabs = renderTabs = function(){
 };
 window.fiche = fiche = function(){
   const out = _fiche(); if (!S.cur.member) return out;
-  return out + ficheCorps();
+  return out + (window.NNA ? NNA.ficheCoach() : "") + ficheCorps();
 };
 /* pas de redessin d'une feuille pendant qu'on tape dedans (les mises à jour en direct arrivent n'importe quand) */
 const enSaisie = sel => { const a = document.activeElement; return !!(a && a.closest && a.closest(sel) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)); };
