@@ -3,6 +3,7 @@
    Le programme écrit des séances de cette durée ; avec adapter = true, les séances à venir (pas commencées) sont réécrites pour tenir dans ce temps. */
 "use strict";
 const A = require("./assistant");
+const MT = require("./materiel");
 
 const CHOIX = [20, 30, 45, 60];
 const minutesDe = v => { const n = Number(String(v || "").match(/\d+/)?.[0]); return CHOIX.includes(n) ? n : null; };
@@ -64,6 +65,7 @@ function demande({member: m, notes, seances}){
   const L = [`Prénom : ${m.prenom || "?"}`];
   if (obj && obj.texte) L.push("QUESTIONNAIRE (santé, niveau, objectifs, matériel) :\n" + A.court(obj.texte, 3000));
   L.push(ligne(notes));
+  const ml = MT.ligne(notes); if (ml) L.push(ml);
   L.push("SÉANCES À VENIR :\n" + seances.map(A.seanceTxt).join("\n"));
   L.push("Adapte ces séances à cette durée. Renvoie une entrée par séance, avec son id.");
   return L.join("\n");
