@@ -24,8 +24,16 @@ function finDuJour(jour) {
 (async () => {
   for (const [h, p] of Object.entries(LISTE)) {
     const fin = finDuJour(p.jusqua), u = await db.doc(`invitationsUtilisees/${h}`).get();
-    const uids = (u.exists && u.data().uids) || [];
-    if (!uids.length) { console.log(`${p.nom} : code pas encore utilisé, rien à prolonger`); continue; }
+    let uids = (u.exists && u.data().uids) || [];
+    if (!uids.length) {
+      // code jamais utilisé (ex. compte créé sans le lien) : on cherche le compte par son prénom, seulement s'il n'y en a qu'un
+      const norm = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+      const cible = norm(p.prenom || p.nom), tous = await db.collection("members").select("prenom", "inviteVue", "essaiFin").get();
+      const ok = tous.docs.filter(d => norm(d.data().prenom) === cible);
+      console.log(`${p.nom} : code pas utilisé, ${ok.length} compte(s) au prénom « ${p.prenom || p.nom} » sur ${tous.size}`);
+      if (ok.length !== 1) continue;
+      uids = [ok[0].id];
+    }
     for (const mid of uids) {
       const ref = db.doc(`members/${mid}`);
       const r = await db.runTransaction(async t => {
