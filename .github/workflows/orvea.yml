@@ -53,3 +53,10 @@ jobs:
         run: |
           npx -y firebase-tools@15 deploy --only functions:orvea --project "$PROJET" --non-interactive --force \
             || (sleep 60 && npx -y firebase-tools@15 deploy --only functions:orvea --project "$PROJET" --non-interactive --force)
+      - name: Prolongations d'accès (outils/prolongations.json)
+        if: env.PRET == 'true'
+        run: node outils/prolonger.js
+        working-directory: functions-orvea
+        env:
+          GCLOUD_PROJECT: ${{ env.PROJET }}
+          GOOGLE_CLOUD_PROJECT: ${{ env.PROJET }}
