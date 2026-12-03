@@ -4,13 +4,14 @@
 "use strict";
 const A = require("./assistant");
 const DISC = require("./disciplines");
+const DU = require("./duree");
 
 const CONSIGNES = `Tu es le préparateur physique de l'appli Fitzora (appli d'entraînement 100 % autonome, sans coach humain). Tu écris le programme d'un·e utilisateur·rice à partir de son questionnaire.
 
 MÉTHODE (toujours)
 - Un cycle de 4 semaines, avec le nombre de séances par semaine qu'il a choisi (1 à 5). Donc 4 à 20 séances, numérotées 1, 2, 3… dans l'ordre où il les fera. semaine = 1 à 4.
 - 2 ou 3 phases (ex. « Mise en route » S1 à S4, « Progression », « Intensification »). Charge et difficulté progressives ; la dernière semaine peut être un peu plus légère si le cycle est intense.
-- Chaque séance dure 45 à 60 min et suit les blocs :
+- Chaque séance dure 45 à 60 min, ou la durée qu'il a choisie (voir plus bas), et suit les blocs :
   A1 « Mobilité » (2 à 4 exos, 5 min), A2 « Activation » (2 à 3 exos lents, contraction 2 à 3 secondes, ciblés sur ses zones prioritaires), B1, B2 (et B3 si besoin) « Travail principal » en séries ou en circuits, FIN « Retour au calme » (étirements doux, respiration).
 - Doses écrites pour le chrono de l'appli : « 3 x 10 », « 3 x 8 / jambe », « 30 sec », « 30 sec / côté » (toujours « / côté » ou « / jambe » pour un exo unilatéral en temps), « 1 min ». Le champ tours dit le nombre de tours du bloc (« 3 tours », « 4 séries », « 1 tour »). Le champ repos : « 60 sec », « 90 sec ».
 - Dans un bloc à plusieurs exercices, on enchaîne exo 1 puis exo 2 sans pause, puis repos, puis tour suivant : construis les blocs en conséquence (superset logique, pas deux gros exos qui fatiguent la même zone).
@@ -24,6 +25,8 @@ BANQUE « CONFIRMÉ · UNE KETTLEBELL » (à utiliser pour un niveau confirmé q
 - Bloc type : code « FIN », nom « Finisher kettlebell », tours « 3 tours : 30 sec d'effort, 10 s de récup entre les exos, récup 1 min », chaque exo en « 30 sec » (le minuteur de l'appli enchaîne tout seul).
 - Exos : « Gorilla swing » (accroupi bas pieds très écartés, kettlebell balancée à deux mains entre les jambes, dos plat) ; « Clean + halo kettlebell » (clean jusqu'à la poitrine puis tour de la tête par les cornes, un sens puis l'autre) ; « Passage au-dessus de l'épaule, à genoux » (de la hanche droite en diagonale au-dessus de l'épaule gauche, puis l'inverse, coussin sous les genoux) ; « Tour de taille + goblet squat » (passage autour de la taille puis squat, changer de sens) ; « RDL + curl en pronation » (charnière de hanche dos plat, puis curl paumes vers soi).
 - Charge : 12 à 16 kg pour une femme, 16 à 24 kg pour un homme. Genou sensible : le passage au-dessus de l'épaule se fait debout ; dos ou épaule sensible : pas de halo ni de passage au-dessus de l'épaule, remplace par un swing à deux mains léger ou une planche.
+
+${DU.REGLES}
 
 ${DISC.CONSIGNES}
 
@@ -68,6 +71,7 @@ function demande({member: m, notes, seances, suite}){
   if (obj && obj.texte) L.push("QUESTIONNAIRE :\n" + A.court(obj.texte, 4000));
   if (obj && obj.reponses) { const r = obj.reponses;
     L.push(`Séances par semaine : ${r.rythme || "2"} · lieu : ${r.lieu || "?"}${r.materiel ? " · matériel : " + A.court(r.materiel, 300) : ""} · niveau : ${r.niveau || "?"} · jours : ${(r.jours || []).join(", ") || "?"}`); }
+  const du = DU.ligne(notes); if (du) L.push(du);
   const dl = DISC.ligne(notes); if (dl) L.push(dl);
   if (suite) {
     const faites = seances.filter(s => s.statut === "faite" || (s.bilan && s.bilan.at)).sort((a, b) => (a.num || 0) - (b.num || 0)).slice(-8);
@@ -77,10 +81,10 @@ function demande({member: m, notes, seances, suite}){
   return L.join("\n");
 }
 
-function lire(texte, debutNum = 1){
+function lire(texte, debutNum = 1, duree = null){
   const j = JSON.parse(texte);
   const seances = (Array.isArray(j.seances) ? j.seances : []).slice(0, 24).map((s, i) => ({num: debutNum + i, semaine: Math.max(1, Math.min(6, Number(s.semaine) || 1)), titre: A.court(s.titre, 70) || "Séance " + (debutNum + i),
-    lieu: "En autonomie", ou: A.court(s.lieu, 20), visible: true, statut: "prevue", blocs: A.blocsPropres(s.blocs)})).filter(s => s.blocs.length);
+    lieu: "En autonomie", ou: A.court(s.lieu, 20), visible: true, statut: "prevue", ...(duree ? {duree} : {}), blocs: A.blocsPropres(s.blocs)})).filter(s => s.blocs.length);
   const c = j.cycle || {};
   const phases = (Array.isArray(c.phases) ? c.phases : []).slice(0, 4).map(p => ({de: debutNum - 1 + (Number(p.de) || 1), a: debutNum - 1 + (Number(p.a) || 1), nom: A.court(p.nom, 40), focus: A.court(p.focus, 120)}));
   return {cycle: {nom: A.court(c.nom, 60) || "Cycle", rythme: A.court(c.rythme, 40), nb: seances.length, debut: "", phases, mot: A.court(j.mot, 800)}, seances};
