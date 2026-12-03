@@ -848,6 +848,7 @@ function etapesObjectifs(){
     {id: "medecin", k: "single", q: "Ton médecin est d'accord pour que tu fasses du sport ?", opts: BQ.medecin},
     {id: "douleurs", k: "texte", q: "Une douleur ou une blessure en ce moment ?", sub: "Écris « rien » si tout va bien.", ph: "Ex. genou gauche en descente d'escalier", long: true},
     {id: "rythme", k: "single", q: "Combien de séances par semaine tu peux faire ?", opts: ["1","2","3","4","5"].map(n => [n, n + (n === "1" ? " séance" : " séances")])},
+    {id: "duree", k: "single", q: "Combien de temps par séance ?", sub: "Échauffement et retour au calme compris. Tu pourras le changer quand tu veux.", opts: [["20", "20 min · express"], ["30", "30 min · court et efficace"], ["45", "45 min · équilibré"], ["60", "1 h · séance complète"]]},
     {id: "jours", k: "multi", q: "Les jours où tu peux t'entraîner ?", opts: BQ.jours.map(j => [j, j]), row: true},
     {id: "lieu", k: "single", q: "Où tu vas faire tes séances ?", opts: BQ.lieux},
     {id: "materiel", k: "texte", q: "Ton matériel à la maison ?", show: d => ["maison", "mixte"].includes(d.lieu), ph: "Ex. rien, un tapis, 2 haltères de 5 kg, des élastiques…", opt: true, long: true},
@@ -945,7 +946,7 @@ async function wzFin(){
   const k = "obj.";
   if (d.prenom && d.prenom !== S.cur.member?.prenom) await run(S.db.doc("members/" + memberId()).update({prenom: String(d.prenom).trim().slice(0, 40)}));
   const map = {age: profilAge(d.naissance), taille: d.taille, poids: d.poids, quotidien: d.quotidien, sante: d.sante, santeDetail: d.santeDetail, medecin: d.medecin, sport: d.sport, sports: d.sports,
-    charges: d.charges, buts: d.buts, principal: (d.buts || [])[0], cibles: d.cibles, rythme: d.rythme, lieu: d.lieu, materiel: d.materiel, jours: d.jours, douleurs: d.douleurs, autre: d.autre};
+    charges: d.charges, buts: d.buts, principal: (d.buts || [])[0], cibles: d.cibles, rythme: d.rythme, duree: d.duree, lieu: d.lieu, materiel: d.materiel, jours: d.jours, douleurs: d.douleurs, autre: d.autre};
   for (const f of Object.keys(BQ.niv)) map["niv_" + f] = d["niv_" + f];
   for (const [f, v] of Object.entries(map)) if (v !== undefined) S.drafts[k + f] = Array.isArray(v) ? [...v] : v;
   await saveProfil({sexe: d.sexe, naissance: d.naissance, taille: num(d.taille), poids: num(d.poids), quotidien: d.quotidien, poidsVise: d.poidsVise ? num(d.poidsVise) : null, rythmePoids: d.rythmePoids || "modere"});
