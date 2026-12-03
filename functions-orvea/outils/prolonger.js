@@ -31,8 +31,9 @@ function finDuJour(jour) {
       const cible = norm(p.prenom || p.nom), tous = await db.collection("members").select("prenom", "inviteVue", "essaiFin").get();
       const ok = tous.docs.filter(d => norm(d.data().prenom) === cible);
       console.log(`${p.nom} : code pas utilisé, ${ok.length} compte(s) au prénom « ${p.prenom || p.nom} » sur ${tous.size}`);
-      if (ok.length !== 1) continue;
-      uids = [ok[0].id];
+      // « tousLesComptes » : la même personne a plusieurs comptes (ex. Safari et appli installée, stockages séparés sur iPhone)
+      if (!ok.length || (ok.length > 1 && !p.tousLesComptes)) continue;
+      uids = ok.map(d => d.id);
     }
     for (const mid of uids) {
       const ref = db.doc(`members/${mid}`);
