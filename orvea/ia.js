@@ -14,6 +14,23 @@ const questions = () => S.cur.notes.filter(n => n.type === "ia").sort(byAt);
 const reponses = () => new Map(S.cur.notes.filter(n => n.type === "ia-r").map(n => [n.pour, n]));
 const props = () => S.cur.notes.filter(n => n.type === "ia-r" && n.prop).sort(byAt);
 const txt = s => esc(s).replace(/\n/g, "<br>");
+/* réglages faits par le coach IA (matériel, durée, toutes les séances) : suivi de la réécriture des séances à venir (03/12/2026) */
+function suiviReglages(g){
+  if (!g) return "";
+  const L = [];
+  if (g.materiel) L.push(`<span class="ia-flag">🏋️ Matériel enregistré : ${esc(g.materiel.texte || "")}</span>`);
+  if (g.minutes) L.push(`<span class="ia-flag">⏱️ Séances de ${esc(String(g.minutes))} min</span>`);
+  if (g.consigne) L.push(`<span class="ia-flag">✏️ ${esc(g.consigne)}</span>`);
+  const r = g.suivi ? S.cur.notes.find(n => n.id === g.suivi + "-r") : null;
+  L.push(!g.suivi ? "" : !r ? `<span class="small"><span class="ov-spin sm" aria-hidden="true"></span> Je mets tes séances à venir à jour… (1 à 2 minutes)</span>`
+    : r.erreur ? `<span class="small" style="color:var(--warn)">La mise à jour des séances n'a pas marché cette fois. Redemande-le-moi dans un moment.</span>`
+    : r.limite ? `<span class="small muted">Beaucoup de changements aujourd'hui : tes séances se mettront à jour demain.</span>`
+    : r.verrou ? `<span class="small muted">La mise à jour des séances fait partie des formules Training et Premium.</span>`
+    : r.aucune ? `<span class="small muted">Aucune séance à venir à modifier : ton prochain cycle en tiendra compte.</span>`
+    : r.seul ? "" : !r.nb ? `<span class="small muted">✓ Tes séances à venir collent déjà, rien à changer.</span>`
+    : `<span class="small">✓ ${r.nb} séance${r.nb > 1 ? "s" : ""} mise${r.nb > 1 ? "s" : ""} à jour :</span>${(r.liste || []).slice(0, 6).map(x => `<button class="ia-flag ia-plan" data-a="ia-seance" data-v="${esc(x.id)}" style="text-align:left">Séance ${esc(String(x.num || ""))} · ${esc(x.changement || x.titre || "")} ›</button>`).join("")}`);
+  return L.join("");
+}
 const enSaisie = sel => { const a = document.activeElement; return !!(a && a.closest && a.closest(sel) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)); };
 
 /* ================= barre d'accès (Accueil, Nutrition, Corps) ================= */
@@ -35,13 +52,13 @@ function decision(n){
 }
 function bulles(){
   const qs = questions(), rs = reponses(), now = Date.now();
-  if (!qs.length) return `<div class="ia-vide"><span class="small muted">Par exemple :</span><div class="px-chips">${["Comment bien faire mon premier exercice ?", "Aide-moi à caser mes séances cette semaine", "Une idée de repas riche en protéines", "Je n'ai pas le matériel pour un exercice"].map(x => `<button data-a="ia-chip" data-v="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
+  if (!qs.length) return `<div class="ia-vide"><span class="small muted">Par exemple :</span><div class="px-chips">${["Comment bien faire mon premier exercice ?", "Aide-moi à caser mes séances cette semaine", "Une idée de repas riche en protéines", "J'ai acheté des élastiques, mets à jour mes séances", "Je n'ai que 30 min par séance"].map(x => `<button data-a="ia-chip" data-v="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
   return qs.map(q => { const r = rs.get(q.id);
     const moi = `<div class="ia-b moi"><div>${txt(q.q)}</div><span>${esc(fmtWhen(q.at))}</span></div>`;
     if (!r) return moi + (now - q.at < ATTENTE_MAX ? `<div class="ia-b lui ia-dots"><i></i><i></i><i></i></div>${/plan/i.test(q.q) ? `<span class="small muted">Je prépare tes menus, tes recettes et ta liste de courses : ça prend 1 à 3 minutes. Tu peux fermer, le plan arrivera dans ton onglet Nutrition.</span>` : ""}`
       : `<div class="ia-b lui ia-soft"><div>Ton message est bien arrivé, mais je n'ai pas pu répondre. Réessaie dans un moment.</div></div>`);
     return moi + `<div class="ia-b lui"><span class="ia-who">Coach IA</span><div>${txt(r.r)}</div>
-      ${r.adaptee ? `<button class="ia-flag ia-plan" data-a="ia-seance" data-v="${esc(r.adaptee.id)}">✓ Séance ${esc(String(r.adaptee.num || ""))} adaptée : ${esc(r.adaptee.titre || "")} ›</button>` : ""}${r.planRepas ? `<button class="ia-flag ia-plan" data-a="ia-plan">🍽️ Plan de repas enregistré dans ton onglet Nutrition ›</button>` : ""}${r.verrou ? `<button class="ia-flag ia-plan" data-a="ia-offres">Voir les formules ›</button>` : ""}${r.alerte && !r.limite ? `<span class="ia-flag">Santé : en cas de doute, consulte un médecin</span>` : ""}</div>`;
+      ${r.adaptee ? `<button class="ia-flag ia-plan" data-a="ia-seance" data-v="${esc(r.adaptee.id)}">✓ Séance ${esc(String(r.adaptee.num || ""))} adaptée : ${esc(r.adaptee.titre || "")} ›</button>` : ""}${suiviReglages(r.reglages)}${r.planRepas ? `<button class="ia-flag ia-plan" data-a="ia-plan">🍽️ Plan de repas enregistré dans ton onglet Nutrition ›</button>` : ""}${r.verrou ? `<button class="ia-flag ia-plan" data-a="ia-offres">Voir les formules ›</button>` : ""}${r.alerte && !r.limite ? `<span class="ia-flag">Santé : en cas de doute, consulte un médecin</span>` : ""}</div>`;
   }).join("");
 }
 function renderChat(){
@@ -51,7 +68,7 @@ function renderChat(){
     el = document.createElement("div"); el.id = "ia-chat"; document.body.appendChild(el); document.body.classList.add("ia-lock");
     el.innerHTML = `<div class="ia-in"><div class="ia-top"><span class="px-ask-av">${OV.icoIA}</span><div class="ia-top-t"><b>Ton coach IA</b><small>Disponible 24 h/24</small></div><button class="px-x" data-a="ia-close">Fermer</button></div>
       <div class="ia-list"><div class="ia-pacte"><b>Comment ça marche</b><span>Je connais ton programme et tes retours. Je t'explique tes exercices, je t'aide à t'organiser et je te donne des idées pour te faciliter la vie.</span>
-        <span><b>J'adapte avec toi.</b> Un exercice qui gêne, pas le bon matériel, peu de temps ? Je modifie ta prochaine séance ou ton plan de repas, et je te dis ce qui a changé.</span><span class="small muted">Je ne remplace pas un médecin : en cas de douleur forte ou de malaise, arrête et consulte.</span></div><div class="ia-msgs"></div></div>
+        <span><b>J'adapte avec toi.</b> Un exercice qui gêne, du nouveau matériel, moins de temps ? Dis-le-moi simplement : je mets à jour ton matériel, la durée et tes séances à venir, ou ton plan de repas, et je te dis ce qui a changé.</span><span class="small muted">Je ne remplace pas un médecin : en cas de douleur forte ou de malaise, arrête et consulte.</span></div><div class="ia-msgs"></div></div>
       <div class="ia-foot"><div class="ia-row"><textarea rows="1" maxlength="1000" data-ia="t" placeholder="Écris ta question…"></textarea><button class="ia-send" data-a="ia-send" aria-label="Envoyer">➤</button></div></div></div>`;
     el.querySelector("textarea").value = IA.t;
     setTimeout(() => descendre(true), 30);
