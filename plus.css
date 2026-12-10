@@ -418,3 +418,13 @@ html.px-lock,html.px-lock body{overflow:hidden}
 .ap-go{margin-left:auto;color:var(--a1)}
 .ap-vide{align-items:center;text-align:center}
 @keyframes apPop{0%{transform:scale(.85)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
+/* Bilan postural (10/12/2026) : miniatures avec les lignes des repères */
+.px-pst-mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}
+.px-pst-fig{position:relative;border-radius:10px;overflow:hidden;background:#000}
+.px-pst-fig.vide{aspect-ratio:3/4;background:rgba(127,127,127,.12)}
+.px-pst-fig img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.px-pst-fig svg{position:absolute;inset:0;width:100%;height:100%}
+.px-pst-row{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)}
+.px-pst-row:last-of-type{border-bottom:0}
+.px-pst-open{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:6px;width:100%}
+.px-pst-row .btn.link{align-self:flex-end}

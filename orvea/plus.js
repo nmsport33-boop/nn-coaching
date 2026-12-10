@@ -690,8 +690,9 @@ function photoSheet(){
 
 /* ================= Corps ================= */
 function corps(){
-  const tabs = [["muscles", "Muscles"], ["forme", "Forme"], ["mesures", "Mensurations"], ["photos", "Photos"]];
+  const tabs = [["muscles", "Muscles"], ["forme", "Forme"], ["mesures", "Mensurations"], ["photos", "Photos"], ["posture", "Posture"]];
   let body = "";
+  if (P.seg === "posture") body = vuePosture();
   if (P.seg === "muscles") body = vueMuscles();
   if (P.seg === "forme") body = vueForme();
   if (P.seg === "mesures") body = vueMesures();
@@ -808,6 +809,62 @@ async function ajouterPhoto(file){
     await S.db.collection(`members/${memberId()}/photos`).add({at: Date.now(), date: today(), img: data, auteur: S.owner ? "coach" : "adherent"});
     toast("Photo ajoutée 📸"); P.photos = null; chargerPhotos();
   } catch (e) { toast(e && e.code === "permission-denied" ? "Photo non ajoutée pour l'instant." : "Photo non ajoutée : " + (e && (e.code || e.message) || "erreur")); }
+}
+
+/* ================= Bilan postural par photos (10/12/2026, ../posture.js commun avec NN Coaching) =================
+   Fitzora : bilan COMPLET, l'utilisateur voit ses résultats chiffrés et des pistes de travail, après un tutoriel de prise de vue.
+   members/<uid>/posture/<bilan>_<vue> {bilan, vue, at, date, img, w, h, pts, sens, auto} : photo + repères ; les chiffres sont recalculés à l'affichage.
+   Réservé aux formules avec entraînement (Training, Premium, essai, accès « base »). */
+const PST_BASE = "../vendor/posture/";
+const PST = {mid: null, list: null, err: null};
+const pstAcces = () => !window.OV || OV.acces(S.cur.member).entrainement;
+async function chargerPosture(force){
+  const mid = memberId(); if (!mid || (!force && PST.mid === mid && (PST.list || PST.err || PST.busy))) return;
+  PST.mid = mid; PST.busy = true; PST.err = null;
+  try { const q = await S.db.collection(`members/${mid}/posture`).orderBy("at", "desc").limit(12).get(), par = {};
+    for (const x of q.docs) { const d = x.data(); if (!d.bilan || !d.vue) continue; (par[d.bilan] = par[d.bilan] || {id: d.bilan, date: d.date, at: d.at, vues: {}}).vues[d.vue] = d; }
+    if (PST.mid !== mid) return; PST.list = Object.values(par).sort((a, b) => b.at - a.at); }
+  catch (e) { if (PST.mid !== mid) return; PST.list = null; PST.err = "Bilan indisponible pour l'instant."; }
+  finally { PST.busy = false; }
+  render(true);
+}
+function pstMini(b){
+  if (!window.NNPosture) return "";
+  return `<div class="px-pst-mini">${NNPosture.ORDRE.map(v => b.vues[v] ? `<div class="px-pst-fig" style="aspect-ratio:${b.vues[v].w}/${b.vues[v].h}"><img src="${b.vues[v].img}" alt="${esc(NNPosture.VUES[v].nom)}" loading="lazy">${NNPosture.svgVue(b.vues[v], {grille: false})}</div>` : `<div class="px-pst-fig vide"></div>`).join("")}</div>`;
+}
+function vuePosture(){
+  if (!pstAcces()) return `<section class="sec"><div class="card"><b>Bilan postural</b><span class="small muted">4 photos, des repères posés automatiquement sur ton corps et tes résultats : regard, épaules, bassin, genoux, alignement de profil. Inclus dans les formules avec entraînement.</span></div>${window.OV ? OV.paywall("entrainement") : ""}</section>`;
+  chargerPosture();
+  const l = PST.list || [], taille = profil().taille;
+  const resume = b => { if (!window.NNPosture) return ""; const ms = NNPosture.mesurer(b.vues, taille), m = ms.filter(x => x.niveau === "marque").length, g = ms.filter(x => x.niveau === "leger").length;
+    return m || g ? `${m ? `${m} point${m > 1 ? "s" : ""} marqué${m > 1 ? "s" : ""}` : ""}${m && g ? " · " : ""}${g ? `${g} léger${g > 1 ? "s" : ""}` : ""} sur ${ms.length}` : `Tous les repères sont bons`; };
+  return `<section class="sec"><div class="card"><div class="h"><b>Bilan postural</b></div>
+    <span class="small muted">4 photos : face, dos, profil gauche, profil droit. L'appli pose les repères sur ton corps, tu vérifies, et tu obtiens tes mesures : horizontalité du regard, équilibre des épaules et du bassin, axe des genoux, alignement de profil, avec des pistes pour progresser.</span>
+    <button class="btn solid" data-a="px-pst">${l.length ? "Refaire un bilan" : "Faire mon bilan postural"}</button>
+    <span class="small muted">Un tutoriel t'explique comment bien prendre tes photos (5 minutes). Refais-le toutes les 4 à 6 semaines pour voir ta progression.${taille ? "" : " Renseigne ta taille dans ton profil pour des mesures en mm plus justes."}</span></div>
+    ${PST.err ? `<div class="banner warn"><span>${esc(PST.err)}</span></div>` : PST.list === null ? `<span class="small muted">Chargement…</span>`
+      : l.map(b => `<button class="card tap" data-a="px-psto" data-v="${esc(b.id)}"><div class="h"><b>Bilan du ${esc(fmtDay(parseIso(b.date)))}</b><span class="small muted">Résultats ›</span></div>${pstMini(b)}<span class="small">${resume(b)}</span></button>`).join("")}</section>`;
+}
+function pstOuvrirNouveau(){
+  if (!window.NNPosture) return toast("Bilan postural en cours de chargement, réessaie dans un instant.");
+  if (!pstAcces()) return;
+  const mid = memberId(), taille = profil().taille, prev = (PST.list || [])[0];
+  NNPosture.nouveau({mode: "complet", base: PST_BASE, taille, titre: "Bilan postural", precedent: prev ? {vues: prev.vues} : null, boutonFin: "Enregistrer mon bilan",
+    onClose: () => { PST.mid = null; chargerPosture(true); },
+    save: async b => { const bid = (b.date || today()) + "-" + rid(4), at = Date.now();
+      try { for (const v of NNPosture.ORDRE) { const d = b.vues[v]; if (!d) continue;
+          await S.db.doc(`members/${mid}/posture/${bid}_${v}`).set({bilan: bid, vue: v, at, date: b.date || today(), img: d.img, w: d.w, h: d.h, pts: d.pts, sens: d.sens || 1, auto: !!d.auto}); }
+        toast("Bilan enregistré"); }
+      catch (e) { throw new Error("Pas de connexion pour l'instant, réessaie dans un moment."); } }});
+}
+function pstOuvrir(id){
+  if (!window.NNPosture) return;
+  const l = PST.list || [], i = l.findIndex(b => b.id === id), b = l[i]; if (!b) return;
+  const mid = memberId(), prev = l[i + 1];
+  NNPosture.ouvrir({mode: "complet", editable: true, vues: b.vues, taille: profil().taille, base: PST_BASE, date: b.date, titre: "Bilan du " + fmtDay(parseIso(b.date)),
+    precedent: prev ? {vues: prev.vues} : null, boutonFin: "Enregistrer",
+    onClose: () => { PST.mid = null; chargerPosture(true); },
+    save: async r => { for (const v of NNPosture.ORDRE) { const d = r.vues[v]; if (d && d.modifie) await S.db.doc(`members/${mid}/posture/${id}_${v}`).update({pts: d.pts}); } }});
 }
 
 /* ================= intro pas à pas (premier lancement) ================= */
@@ -1110,6 +1167,8 @@ window.act = act = async function(a, ds){
       const doc = {type: "mesure", auteur: "adherent", seance: null, at: Date.now(), date: f.date || today(), zones}; if (poids) doc.poids = poids;
       if (await run(S.db.doc(`members/${mid}/notes/m-${Date.now()}`).set(doc), "Relevé enregistré 📏")) P.sheet = null; return; }
     case "px-pdel": if (!confirm("Supprimer cette photo ?")) return; if (await run(S.db.doc(`members/${mid}/photos/${v}`).delete(), "Photo supprimée")) { P.photos = null; chargerPhotos(); } return;
+    case "px-pst": pstOuvrirNouveau(); return;
+    case "px-psto": pstOuvrir(v); return;
     case "px-ask": P.sheet = {type: "ask", t: v || ""}; return;
     case "px-askchip": P.sheet.t = v; return;
     case "px-asksend": { const t = String(P.sheet.t || "").trim(); if (!t) return toast("Écris ton message.");

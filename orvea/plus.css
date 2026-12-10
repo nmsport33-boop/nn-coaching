@@ -376,3 +376,9 @@ html.px-lock,html.px-lock body{overflow:hidden}
 .px-tf-mot{font-size:15px}
 .px-ventre .px-vsh{fill:url(#pxvg)!important;stroke:none!important}
 .px-tf-duo figure{align-self:stretch;justify-content:flex-end}
+/* Bilan postural (10/12/2026) : miniatures avec les lignes des repères */
+.px-pst-mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}
+.px-pst-fig{position:relative;border-radius:10px;overflow:hidden;background:#000}
+.px-pst-fig.vide{aspect-ratio:3/4;background:rgba(127,127,127,.12)}
+.px-pst-fig img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.px-pst-fig svg{position:absolute;inset:0;width:100%;height:100%}

@@ -29,6 +29,13 @@ service cloud.firestore {
           && (!('q' in request.resource.data) || request.resource.data.q.size() <= 1500);
         allow delete: if moi(uid);
       }
+      // bilan postural (10/12/2026) : photos + repères de l'utilisateur, à lui seul
+      match /posture/{pid} {
+        allow read, delete: if moi(uid);
+        allow create: if moi(uid) && request.resource.data.img is string && request.resource.data.img.size() < 900000 && request.resource.data.pts is map
+          && request.resource.data.keys().hasOnly(['bilan', 'vue', 'at', 'date', 'img', 'w', 'h', 'pts', 'sens', 'auto']);
+        allow update: if moi(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pts']) && request.resource.data.pts is map;
+      }
       match /photos/{pid} {
         allow read, delete: if moi(uid);
         allow create: if moi(uid) && request.resource.data.img.size() < 900000;
