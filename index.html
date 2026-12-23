@@ -171,7 +171,35 @@ main{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-lef
 .snum{font-family:var(--display);font-weight:700;font-size:20px;width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--bg);flex:none;font-variant-numeric:tabular-nums}
 .sline.done .snum{background:var(--ink);color:var(--bg)}
 .sline.next{outline:2px solid var(--gold)}
+.sline.ratee,.sline.pasfaite{background:rgba(229,57,53,.14)!important;box-shadow:inset 4px 0 0 #e53935!important}
+.sline.entiere{box-shadow:inset 4px 0 0 #2e9e5b!important}
+.sline.entiere .snum{background:#2e9e5b!important;color:#fff!important}
+.sline.partielle{background:rgba(245,124,0,.14)!important;box-shadow:inset 4px 0 0 #f57c00!important}
+.sline.partielle .snum{background:#f57c00!important;color:#fff!important}
+.sline.pasfaite .snum{background:#e53935!important;color:#fff!important}
+.chip.entiere{background:#2e9e5b!important;color:#fff!important}
+.chip.partielle{background:#f57c00!important;color:#fff!important}
+.cell.partielle{background:#f57c00!important;color:#fff!important}
+.cell.pasfaite,.cell.ratee{background:#e53935!important;color:#fff!important}
+.fins{display:flex;flex-wrap:wrap;gap:8px}
+.fins .btn{flex:1 1 150px;border:0;color:#fff!important;font-weight:700}
+.fins .f-entiere{background:#2e9e5b!important}.fins .f-partielle{background:#f57c00!important}.fins .f-pasfaite{background:#e53935!important}
+.sline.ratee .snum{background:#e53935!important;color:#fff!important}
+.sline.ratee .m b,.sline.ratee .m span{color:#e53935!important}
+.chip.ratee{background:#e53935!important;color:#fff!important;border-color:#e53935!important}
 .sline .m{flex:1;min-width:0}
+.sjour{flex-direction:column;line-height:1;font-size:18px!important;width:44px!important;height:44px!important}.sjour small{font-size:10px;font-weight:600;text-transform:uppercase;opacity:.75;margin-bottom:2px}
+.sl-wrap{display:flex;flex-direction:column;gap:4px}
+.sline.auj{outline:2px solid var(--gold)}
+.semaine{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.semaine.cur>.eyebrow{color:var(--gold)}
+.repos-j{font-size:12.5px;color:var(--muted);padding:6px 14px;border:1px dashed var(--line);border-radius:12px}
+.repos-j.auj{border-color:var(--gold)}
+.vieilles summary{cursor:pointer;font-size:13px;color:var(--muted);padding:6px 0}
+.fq{display:flex;gap:8px;flex-wrap:wrap}.fq .btn{border:0;color:#fff!important;font-weight:700;flex:1 1 110px}
+.fq .f-entiere{background:#2e9e5b!important}.fq .f-pasfaite{background:#e53935!important}
+.fq-in{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:2px 4px 6px}.fq-in .fq{flex:1}
+.fq-l{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line);margin-top:8px}
 .sline .m b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sline .m span{font-size:12.5px;color:var(--muted)}
 
@@ -695,7 +723,7 @@ body.ecran-on .repos{display:none!important}
 <script src="seed-perso.js"></script>
 <script>
 /* ---------- version : un téléphone qui garde une ancienne page se met à jour tout seul ---------- */
-const BUILD = "2026-12-02apt";
+const BUILD = "2026-12-23ordre";
 async function checkBuild(){
   if (location.hostname === "localhost" || Date.now() - (checkBuild.t || 0) < 60000) return; checkBuild.t = Date.now();
   try { const r = await fetch(location.pathname + "?nocache=" + Date.now(), {cache: "no-store"}); const v = (await r.text()).match(/const BUILD ?= ?"([^"]+)"/)?.[1];
@@ -1004,8 +1032,16 @@ function allSeances(){ return Object.entries(S.cur.seances).map(([id,v]) => ({id
 /* ordre d'affichage (11/11, demande de Nathanael) : d'abord les séances faites, dans l'ordre des dates ; puis celles à faire, par date, et celles sans date à la suite, dans l'ordre du cycle */
 const faiteSeance = s => s.statut === "faite";
 const dateSeance = s => s.date || (faiteSeance(s) && (s.bilan?.at || s.ressenti?.at) ? iso(new Date(s.bilan?.at || s.ressenti?.at)) : "");
+/* 23/12 (Nathanael, Mélanie perdue) : ordre chronologique strict, faites ou pas, puis les séances sans date dans l'ordre du cycle */
+const cleChrono = s => (dateSeance(s) || "9999") + (s.heure || "");
 function seancesSorted(){ return allSeances().filter(s => isCoachUI() || !hiddenFor(s))
-  .sort((a, b) => (faiteSeance(b) - faiteSeance(a)) || ((dateSeance(a) || "9999") < (dateSeance(b) || "9999") ? -1 : (dateSeance(a) || "9999") > (dateSeance(b) || "9999") ? 1 : 0) || (a.num - b.num)); }
+  .sort((a, b) => cleChrono(a).localeCompare(cleChrono(b)) || (a.num - b.num)); }
+/* le jour affiché vient toujours de la vraie date : on enlève « Mer 23/12 · » écrit dans le titre (il pouvait ne plus correspondre) */
+const JOURS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
+const titreAff = s => (s.titre || "Séance " + (s.num ?? "")).replace(/^(lun|mar|mer|jeu|ven|sam|dim)\.? ?\d{1,2}\/\d{1,2}\s*·\s*/i, "");
+const jourDate = d => { const x = parseIso(d); return `${JOURS[x.getDay()]} ${pad(x.getDate())}/${pad(x.getMonth() + 1)}`; };
+const lundiDe = d => { const x = parseIso(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return iso(x); };
+const plusJours = (d, n) => { const x = parseIso(d); x.setDate(x.getDate() + n); return iso(x); };
 function nextSeance(list){ return list.find(s => s.statut !== "faite") || null; }
 /* ---------- rythme : la bonne séance au bon jour ---------- */
 /* renfo et stretching s'enchaînent dans l'ordre du cycle (num) ; jamais deux renfos à moins de 48 h */
@@ -1159,8 +1195,11 @@ function bilanResume(b){
 }
 function bilanSection(sid, s){
   const coach = S.owner, b = s.bilan, k = "bq." + sid + ".";
+  if (pasFaite(s)) return `<section class="sec" id="bilan"><div class="banner" style="flex-direction:column;align-items:flex-start;border-left:4px solid #e53935">
+    <b style="color:#e53935">✕ Séance pas faite</b><span class="small">${coach ? "Marquée « pas faite » : pas de questionnaire, la suite du cycle continue." : "Pas de souci, c'est noté pour Nathanael : la suite de ton programme continue."}</span>
+    <span class="small muted">Tu l'as faite en fait ?</span>${finBoutons(sid)}</div></section>`;
   if (!seanceEntamee(s) && !b) return coach ? "" : `<section class="sec" id="bilan"><div class="banner" style="flex-direction:column;align-items:flex-start">
-    <b>Après ta séance : questionnaire santé (30 secondes)</b><span class="small">Il est obligatoire : c'est grâce à lui que ta séance suivante est préparée et débloquée.</span>${motSuivi()}<button class="btn ink" data-a="toggle-faite" data-v="${sid}">J'ai terminé ma séance</button></div></section>`;
+    <b>Après ta séance : questionnaire santé (30 secondes)</b><span class="small">Il est obligatoire : c'est grâce à lui que ta séance suivante est préparée et débloquée.</span>${motSuivi()}<b>Ta séance, c'est :</b>${finBoutons(sid)}</div></section>`;
   if (b && !S.drafts[k + "edit"]) return `<section class="sec" id="bilan"><div class="banner ${bilanAlerte(s) ? "warn" : ""}" style="flex-direction:column;align-items:flex-start">
     <b>Questionnaire santé ${bilanAlerte(s) ? "· à surveiller" : "✓"}</b>${bilanResume(b)}
     ${!coach && bilanAlerte(s) ? `<span class="small">Nathanael est prévenu et revient vers toi avant ta prochaine séance. Si la douleur est forte ou empire, consulte un médecin.</span>` : !coach ? `<span class="small muted">Merci ! Ta séance suivante est préparée à partir de tes réponses.</span>` : ""}
@@ -1171,6 +1210,7 @@ function bilanSection(sid, s){
   const zl = [...zs.map(z => { const z0 = z.toLowerCase(), st = z0.split(" ")[0].replace(/[sx]$/, ""); return BQ.zones.find(x => x.toLowerCase() === z0) || BQ.zones.find(x => x.toLowerCase().includes(st)) || ""; }).filter(Boolean), ...BQ.zones].filter((z, i, a) => a.indexOf(z) === i);
   return `<section class="sec" id="bilan"><h2>Questionnaire santé</h2><div class="card">
     <span class="small muted">Obligatoire, 30 secondes : 3 questions${al.length ? " et une case à cocher" : ""}. C'est ce qui débloque ta séance suivante.</span>${motSuivi()}
+    <label class="f">Ta séance, c'est :</label>${finBoutons(sid)}${s.statut === "faite" ? `<span class="small">Choisi : ${finChip(s)}</span>` : ""}
     <label class="f">1. Une douleur inhabituelle pendant ou après la séance ?</label>
     <span class="small muted">Les courbatures et la brûlure du muscle qui travaille, c'est normal${zs.length ? `, ta douleur habituelle (${esc(zs.join(", "))}) aussi` : ""} : réponds « Non ».</span>
     <div class="opts">${opt(k, "douleur", "non", "Non")}${opt(k, "douleur", "oui", "Oui", false, true)}</div>
@@ -1423,7 +1463,7 @@ function view(){
   /* épuré (05/11) : l'abonnement ne s'affiche ici que s'il se termine bientôt ; la formule est dans « Offres » */
   const aboAlerte = (() => { const e = aboEtat(S.cur.member); return e.fin && (e.expire || e.jours <= 7) ? abo : ""; })();
   if (S.tab === "reserver") return pre + aboAlerte + mesRdv() + planning(false);
-  if (S.tab === "seances") return pre + objectifsCard() + rappelBilan() + aboAlerte + heroAdh() + seancesView() + disciplinesCard(DISC_QUI);
+  if (S.tab === "seances") return pre + objectifsCard() + aRepondre() + rappelBilan() + aboAlerte + heroAdh() + seancesView() + disciplinesCard(DISC_QUI);
   if (S.tab === "cycle") return pre + cycleView(S.cur.member, true);
   if (S.tab === "offres") return pre + abo + fo + offresView(S.cur.member);
   return pre;
@@ -1616,15 +1656,55 @@ function seancesView(){
   if (!list.length) return `<section class="sec"><h2>Mes séances</h2><div class="empty">Nathanael prépare ton programme. Tes séances apparaîtront ici.</div></section>`;
   return `<section class="sec"><h2>Mes séances</h2>${waiting}
     ${nx && !waiting && !etapes(nx).length ? `<button class="card tap" data-a="open-seance" data-v="${nx.id}" style="border:2px solid var(--gold)">
-      <span class="eyebrow">Prochaine séance</span><div class="h"><b style="font-family:var(--display);font-size:24px">S${nx.num} · ${esc(nx.titre||"")}</b></div>
+      <span class="eyebrow">Prochaine séance</span><div class="h"><b style="font-family:var(--display);font-size:24px">${nx.date ? esc(jourDate(nx.date)) : "S" + nx.num} · ${esc(titreAff(nx))}</b></div>
       <span class="small muted">${esc(lieuLbl(nx))}${nx.date ? " · " + esc(fmtDay(parseIso(nx.date)) + heureLbl(nx.heure)) : ` · semaine ${nx.semaine||""}`}</span>
       <span class="small" style="color:var(--mag);font-weight:700">Voir le programme et ajouter une note ›</span></button>` : ""}
-    <div class="list">${list.map((s, i) => (i === 0 && faiteSeance(s) ? `<span class="eyebrow">Faites</span>` : "") + (!faiteSeance(s) && (i === 0 || faiteSeance(list[i - 1])) ? `<span class="eyebrow" style="margin-top:8px">À faire</span>` : "") + sline(s, nx, m)).join("")}</div></section>`;
+    ${listeSemaines(list, nx, m)}</section>`;
+}
+/* 23/12 : séances rangées par semaine (lundi → dimanche), chaque jour avec sa date ; les jours sans séance = repos.
+   Les semaines terminées depuis plus de 7 jours sont repliées. Couleurs : vert faite, orange pas entièrement, rouge pas faite. */
+function listeSemaines(list, nx, m){
+  const today = iso(new Date()), sem = {}, sans = [];
+  list.forEach(s => { const d = dateSeance(s); if (!d) sans.push(s); else (sem[lundiDe(d)] ??= []).push(s); });
+  const lundis = Object.keys(sem).sort(), cette = lundiDe(today), limite = plusJours(cette, -7);
+  const bloc = l => { const ss = sem[l], fin = plusJours(l, 6), courante = l === cette;
+    let h = `<div class="semaine ${courante ? "cur" : ""}"><span class="eyebrow">${courante ? "Cette semaine · " : ""}du ${esc(jourDate(l))} au ${esc(jourDate(fin))}</span>`;
+    for (let i = 0; i < 7; i++) { const d = plusJours(l, i), du = ss.filter(s => dateSeance(s) === d);
+      if (du.length) h += du.map(s => sline(s, nx, m)).join("");
+      else if (l >= limite) h += `<div class="repos-j ${d === today ? "auj" : ""}"><b>${esc(jourDate(d))}</b> · Repos${d === today ? " (aujourd'hui)" : ""}</div>`; }
+    return h + `</div>`; };
+  const vieux = lundis.filter(l => l < limite), recents = lundis.filter(l => l >= limite);
+  return `<div class="list"><span class="eyebrow"><b style="color:#2e9e5b">■ faite</b> · <b style="color:#f57c00">■ pas entièrement</b> · <b style="color:#e53935">■ pas faite</b> · <b style="color:var(--gold)">■ à faire</b></span>
+    ${vieux.length ? `<details class="vieilles"><summary>Séances plus anciennes (${vieux.reduce((n, l) => n + sem[l].length, 0)})</summary>${vieux.map(bloc).join("")}</details>` : ""}
+    ${recents.map(bloc).join("")}
+    ${sans.length ? `<div class="semaine"><span class="eyebrow">Sans date</span>${sans.map(s => sline(s, nx, m)).join("")}</div>` : ""}</div>`;
+}
+/* 23/12 : séances passées sans réponse → « Tu l'as faite ? » en haut de l'onglet Séances */
+function aRepondre(){
+  if (S.owner && !S.asMember) return "";
+  const r = allSeances().filter(ratee).sort((a, b) => cleChrono(a).localeCompare(cleChrono(b)));
+  if (!r.length) return "";
+  return `<section class="sec"><div class="card" style="border:2px solid #e53935"><span class="eyebrow" style="color:#e53935">${r.length > 1 ? r.length + " séances" : "Une séance"} à valider</span>
+    <span class="small">Dis-nous simplement si tu l'as faite ou pas. Si tu ne l'as pas faite, dis pourquoi : Nathanael saura où tu en es et adaptera la suite.</span>
+    ${r.map(s => `<div class="fq-l"><span><b>${esc(jourDate(s.date))}</b> · ${esc(titreAff(s))}</span>${finRapide(s.id)}</div>`).join("")}</div></section>`;
+}
+const finRapide = sid => `<div class="fq"><button class="btn sm f-entiere" data-a="fin-seance" data-v="${sid}" data-k="entiere">✓ Faite</button><button class="btn sm f-pasfaite" data-a="fin-seance" data-v="${sid}" data-k="pas_faite">✕ Pas faite</button></div>`;
+/* 23/12 : « pas faite » → pourquoi ? (seances.finRaison + finComm) */
+const RAISONS = ["Fatigue", "Douleur ou gêne", "Pas le temps", "Malade", "Oubli", "Imprévu", "Autre"];
+function pasFaiteBody(sid){
+  const s = S.cur.seances[sid]; if (!s) return `<div class="empty">Séance introuvable.</div>`;
+  const k = "pf." + sid + ".", r = S.drafts[k + "r"] || s.finRaison || "";
+  return `<section class="sec"><b>${s.date ? esc(jourDate(s.date)) + " · " : ""}${esc(titreAff(s))}</b>
+    <p class="small" style="margin:6px 0 0">Pas de souci, ça arrive. Pourquoi tu ne l'as pas faite ? Ça permet à Nathanael de savoir où tu en es et d'adapter la suite.</p>
+    <div class="opts">${RAISONS.map(x => `<button type="button" class="${r === x ? "on" : ""}" aria-pressed="${r === x}" data-a="bq-pick" data-f="${k}r" data-v="${esc(x)}">${esc(x)}</button>`).join("")}</div>
+    <label class="f">Un mot de plus (facultatif)<textarea rows="2" maxlength="300" data-d="${k}c" placeholder="Ex. trop de travail cette semaine, mal au genou…">${esc(S.drafts[k + "c"] ?? s.finComm ?? "")}</textarea></label>
+    <div class="fins"><button class="btn f-pasfaite" data-a="pas-faite-ok" data-v="${sid}" ${r ? "" : "disabled"}>✕ Valider : pas faite</button></div>
+    ${r ? "" : `<span class="small muted">Choisis une raison pour valider.</span>`}</section>`;
 }
 
 /* séance suivante pas encore débloquée : ce qu'il manque */
 function waitingCard(nx){
-  const p = derniereFaite(nx.num), manque = p && !bilanFait(p);
+  const p = derniereFaite(nx.num), manque = p && !bilanFait(p) && !pasFaite(p);
   return `<div class="card" style="border:2px dashed var(--line)"><span class="eyebrow">Séance ${Number.isInteger(nx.num) ? nx.num + " · " : ""}${esc(lieuLbl(nx))}${nx.date ? " · " + esc(fmtDay(parseIso(nx.date)) + heureLbl(nx.heure)) : ""}</span>
     ${manque ? `<span><b>Réponds au questionnaire santé de ta dernière séance</b> pour débloquer celle-ci.</span>${motSuivi()}<button class="btn solid" data-a="open-bilan" data-v="${p.id}">Répondre (30 secondes)</button>`
       : p && bilanAlerte(p) ? `<span>Tu as signalé une douleur ou un signe à surveiller. Nathanael revient vers toi avant de débloquer la suite.</span>`
@@ -1634,17 +1714,29 @@ function waitingCard(nx){
 function rappelBilan(){
   if (S.owner) return ""; const lim = iso(new Date(Date.now() - 7 * 864e5));
   const p = allSeances().filter(x => seanceEntamee(x)).pop();
-  if (!p || bilanFait(p) || (p.date && p.date < lim)) return "";
+  if (!p || bilanFait(p) || pasFaite(p) || (p.date && p.date < lim)) return "";
   const nx = nextSeance(allSeances()); if (nx && hiddenFor(nx)) return "";   /* la carte « séance suivante » le dit déjà */
   return `<section class="sec"><button class="card tap" data-a="open-bilan" data-v="${p.id}" style="border:2px solid var(--warn)"><span class="eyebrow">Séance ${Number.isInteger(p.num) ? p.num : ""} · questionnaire santé</span>
     <b>30 secondes pour dire comment ça s'est passé</b><span class="small">Obligatoire pour débloquer ta séance suivante.</span>${motSuivi()}<span class="small" style="color:var(--mag);font-weight:700">Répondre ›</span></button></section>`;
 }
+/* séance datée dans le passé et pas faite (24/11, demande de Nathanael) : en rouge pour la repérer tout de suite */
+const ratee = s => s.statut !== "faite" && !!s.date && s.date < iso(new Date()) && !hiddenFor(s);
+/* fin de séance (02/12, demande de Nathanael) : seances.fin = "entiere" | "partielle" | "pas_faite" ; statut reste "faite" (séance close)
+   vert = faite entièrement, orange = pas faite entièrement, rouge = pas faite (ou datée dans le passé sans rien) */
+const FINS = [["entiere", "Faite entièrement", "✓"], ["partielle", "Pas faite entièrement", "◐"], ["pas_faite", "Pas faite", "✕"]];
+const finDe = s => s.statut !== "faite" ? "" : s.fin === "partielle" ? "partielle" : s.fin === "pas_faite" ? "pas_faite" : "entiere";
+const pasFaite = s => finDe(s) === "pas_faite";
+const finCls = s => ({entiere: "entiere", partielle: "partielle", pas_faite: "pasfaite"})[finDe(s)] || (ratee(s) ? "ratee" : "");
+const finChip = s => { const f = finDe(s); return f === "entiere" ? `<span class="chip entiere">Faite</span>` : f === "partielle" ? `<span class="chip partielle">Pas faite entièrement</span>` : f === "pas_faite" ? `<span class="chip ratee">Pas faite</span>` : ""; };
+const finBoutons = sid => `<div class="fins">${FINS.map(([v, l, i]) => `<button class="btn f-${v.replace("_", "")}" data-a="fin-seance" data-v="${sid}" data-k="${v}">${i} ${l}</button>`).join("")}</div>`;
 function sline(s, nx, m){
-  const pi = phaseOf(m?.cycle, s.num);
-  return `<button class="sline ${s.statut==="faite"?"done":""} ${nx&&nx.id===s.id?"next":""}" data-a="open-seance" data-v="${s.id}">
-    <span class="snum">${Number.isInteger(s.num) ? s.num : "+"}</span><span class="m"><b>${esc(s.titre || "Séance " + s.num)}</b>
-    <span>${esc(lieuLbl(s))}${s.date ? " · " + esc(fmtDay(parseIso(s.date)) + heureLbl(s.heure)) : dateSeance(s) ? " · faite le " + esc(fmtDay(parseIso(dateSeance(s)))) : s.semaine ? " · sem. " + s.semaine : " · date à venir"}${pi>=0 ? " · " + esc(m.cycle.phases[pi].nom) : ""}</span></span>
-    ${hasAlert(s) ? `<span class="chip warn">À adapter</span>` : s.statut==="faite" ? `<span class="chip ok">Faite</span>` : isCoachUI() && (isAuto(s) || s.visible === false) ? (!hiddenFor(s) ? `<span class="chip mag">Débloquée</span>` : `<span class="chip">Cachée</span>`) : ""}</button>`;
+  const pi = phaseOf(m?.cycle, s.num), miss = ratee(s);
+  const d = dateSeance(s), x = d ? parseIso(d) : null, auj = d === iso(new Date());
+  return `<div class="sl-wrap"><button class="sline ${s.statut==="faite"?"done":""} ${finCls(s)} ${nx&&nx.id===s.id?"next":""} ${auj ? "auj" : ""}" data-a="open-seance" data-v="${s.id}">
+    <span class="snum sjour">${x ? `<small>${JOURS[x.getDay()]}</small>${x.getDate()}` : Number.isInteger(s.num) ? s.num : "+"}</span><span class="m"><b>${esc(titreAff(s))}</b>
+    <span>${x ? esc(jourDate(d)) + (auj ? " (aujourd'hui)" : "") + esc(heureLbl(s.heure)) + " · " : ""}${esc(lieuLbl(s))}${!x && s.semaine ? " · sem. " + s.semaine : !x ? " · date à venir" : ""}${pi>=0 ? " · " + esc(m.cycle.phases[pi].nom) : ""}${pasFaite(s) && s.finRaison ? " · " + esc(s.finRaison) : ""}</span></span>
+    ${hasAlert(s) ? `<span class="chip warn">À adapter</span>` : s.statut==="faite" ? finChip(s) : miss ? `<span class="chip ratee">Non faite</span>` : isCoachUI() && (isAuto(s) || s.visible === false) ? (!hiddenFor(s) ? `<span class="chip mag">Débloquée</span>` : `<span class="chip">Cachée</span>`) : `<span class="chip gold">À faire</span>`}</button>
+    ${miss ? `<div class="fq-in"><span class="small">Tu l'as faite ?</span>${finRapide(s.id)}</div>` : ""}</div>`;
 }
 
 /* --- macro-cycle --- */
@@ -1658,9 +1750,9 @@ function cycleView(m, adh){
   const curPhase = phaseOf(c, nx ? nx.num : n);
   const bands = (c.phases||[]).map((p,i) => `<div class="ph" style="grid-column:${Math.max(1,p.de)} / ${Math.min(n,p.a)+1};background:${cols[i%4]}" title="${esc(p.nom)}">${esc(p.nom)}</div>`).join("");
   const cells = Array.from({length:n}, (_,i) => { const s = byNum[i+1];
-    return `<button class="cell ${s?.statut==="faite"?"done":""} ${nx&&s&&nx.id===s.id?"next":""} ${s&&hasAlert(s)?"alert":""}" ${s ? `data-a="open-seance" data-v="${s.id}"` : "disabled"} aria-label="Séance ${i+1}">
+    return `<button class="cell ${s?.statut==="faite"?"done":""} ${s ? finCls(s) : ""} ${nx&&s&&nx.id===s.id?"next":""} ${s&&hasAlert(s)?"alert":""}" ${s ? `data-a="open-seance" data-v="${s.id}"` : "disabled"} aria-label="Séance ${i+1}">
       ${i+1}<small>${s ? (isAuto(s) ? "A" : "S") : locked[i+1] ? "A ·" : ""}</small></button>`; }).join("");
-  const done = list.filter(s => s.statut === "faite").length;
+  const done = list.filter(s => s.statut === "faite" && !pasFaite(s)).length;
   const gen = S.cur.notes.filter(x => !x.seance && x.texte);
   return `<section class="sec">
     <div class="sec-h"><h2>${adh ? "Mon cycle" : "Macro-cycle"}</h2>${adh ? "" : `<button class="btn sm ghost" data-a="edit-cycle">Modifier</button>`}</div>
@@ -1722,6 +1814,7 @@ function renderSheet(){
   if (sh.type === "cycle") { title = "Macro-cycle"; body = cycleForm(); }
   if (sh.type === "member") { title = sh.mid ? "Modifier la fiche" : "Nouvel adhérent"; body = memberForm(sh.mid); }
   if (sh.type === "custom") { title = "Autre heure"; body = customBody(); }
+  if (sh.type === "pasfaite") { title = "Séance pas faite"; body = pasFaiteBody(sh.sid); }
   if (sh.type === "link") { title = "Relier à une fiche"; body = linkBody(); }
   if (sh.type === "board") { title = "Tableau de la salle"; body = boardBody(); }
   const keepScroll = !el.hidden && el.dataset.k === sh.type + (sh.sid||"") ? el.scrollTop : 0;
@@ -1736,9 +1829,9 @@ function seanceBody(sid, s){
   const prevNotes = prev ? S.cur.notes.filter(n => n.seance === prev.id && n.suivante) : [];
   const pi = phaseOf(m.cycle, s.num);
   let out = `<section class="sec"><span class="eyebrow">${esc(m.prenom || "")}${pi>=0 ? " · " + esc(m.cycle.phases[pi].nom) : ""}</span>
-    <h2 style="font-size:28px">${esc(s.titre || "Séance " + s.num)}</h2>
+    <h2 style="font-size:28px">${s.date ? `<span style="color:var(--gold)">${esc(jourDate(s.date))}</span> · ` : ""}${esc(titreAff(s))}</h2>
     <div class="row"><span class="chip">${esc(lieuLbl(s))}</span>${s.date ? `<span class="chip">${esc(fmtLong(parseIso(s.date)) + heureLbl(s.heure))}</span>` : s.semaine ? `<span class="chip">Semaine ${s.semaine}</span>` : ""}
-      ${s.statut==="faite" ? `<span class="chip ok">Faite</span>` : `<span class="chip gold">Prévue</span>`}</div></section>`;
+      ${s.statut==="faite" ? finChip(s) : ratee(s) ? `<span class="chip ratee">Non faite</span>` : `<span class="chip gold">Prévue</span>`}</div></section>`;
   if (coach && hiddenFor(s)) out += `<section class="sec"><div class="banner ${s.visible ? "" : "mag"}" style="flex-direction:column;align-items:flex-start">
     ${s.visible ? `<span><b>${esc(m.prenom || "L'adhérent")} voit cette séance</b> depuis son appli et peut cocher ses exercices.</span>`
       : `<span><b>${esc(m.prenom || "L'adhérent")} ne voit pas encore cette séance.</b> Elle est adaptée puis débloquée automatiquement dès le questionnaire santé de la séance d'avant (sauf signe d'alerte : tu es prévenu).</span>`}
@@ -1787,7 +1880,7 @@ function seanceBody(sid, s){
     <p class="small muted" style="margin:0">Une douleur inhabituelle, un gonflement, quelque chose qui se bloque : dis-le dans le questionnaire santé ci-dessus.</p>`
     : coach ? `<p class="small muted" style="margin:4px 0 0">Pas de zone fragile notée pour ${esc(S.cur.member?.prenom || "cet adhérent")} : pas de suivi de douleur ici, le questionnaire santé de fin de séance suffit (sans les signes genou, épaule ou dos).</p>` : ""}
     <div class="row"><button class="btn solid" data-a="save-ressenti" data-v="${sid}" ${S.writeBlocked?"disabled":""}>Enregistrer le ressenti</button>
-    ${coach ? `<button class="btn ${s.statut==="faite"?"ghost":"ink"}" data-a="toggle-faite" data-v="${sid}">${s.statut==="faite" ? "Remettre en prévue" : "Marquer comme faite"}</button>`
+    ${coach ? (s.statut==="faite" ? `<button class="btn ghost" data-a="toggle-faite" data-v="${sid}">Remettre en prévue</button>` : finBoutons(sid))
       : ""}</div></div>${coach ? "" : "</details>"}</section>`;
   const notes = S.cur.notes.filter(n => n.seance === sid);
   out += `<section class="sec"><h2>Notes</h2>${notes.map(noteHtml).join("") || `<p class="small muted" style="margin:0">Pas encore de note sur cette séance.</p>`}${noteForm(sid)}</section>`;
@@ -1801,7 +1894,18 @@ function etapes(s){ const out = [];
     if (n >= 2) { for (let t = 1; t <= n; t++) ex.forEach((e, ei) => out.push({bi, ei, t, n, b, e, k: `${bi}-${ei}-t${t}`, a: "rond", ok: rondOn(s, bi, ei, t)})); }
     else ex.forEach((e, ei) => out.push({bi, ei, t: 1, n: 1, b, e, k: `${bi}-${ei}`, a: "coche", ok: !!(s.coches || {})[`${bi}-${ei}`]})); });
   return out; }
+/* 02/12 (Nathanael) : adhérent qui voit tout son cycle (members.toutVisible) → il fait ses séances dans l'ordre des dates.
+   « Commencer » reste fermé tant qu'une séance datée avant celle-ci n'est pas validée en fin de séance (faite, pas entièrement ou pas faite). */
+function aValiderAvant(s){
+  const m = S.cur.member; if (S.owner || !m || m.toutVisible !== true || !s.date || s.statut === "faite") return null;
+  return allSeances().filter(x => x.id !== s.id && x.date && x.statut !== "faite" && !hiddenFor(x) && (x.date < s.date || (x.date === s.date && (x.num || 0) < (s.num || 0))))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.num || 0) - (b.num || 0)))[0] || null;
+}
 function goBtn(sid, s){ const st = etapes(s); if (!st.length) return "";
+  const avant = aValiderAvant(s);
+  if (avant) return `<div class="banner" style="flex-direction:column;align-items:flex-start;border-left:4px solid #f57c00"><b>Valide d'abord ta séance du ${esc(fmtDay(parseIso(avant.date)))}</b>
+    <span class="small">« ${esc(avant.titre || "Séance")} » : dis si elle est faite, pas faite entièrement ou pas faite. Ensuite celle-ci s'ouvre. Tu peux déjà lire ce programme.</span>
+    <button class="btn solid" data-a="open-seance" data-v="${avant.id}">Aller à cette séance ›</button></div>`;
   const fait = st.filter(x => x.ok).length, fini = fait === st.length;
   return `<button class="btn xl ${fini ? "light" : ""}" data-a="go" data-v="${sid}">${fini ? "↺ Revoir la séance" : fait ? "▶ Reprendre la séance" : "▶ Commencer la séance"}</button>`; }
 const mmss = sec => `${Math.floor(sec / 60)}:${pad(sec % 60)}`;
@@ -2144,7 +2248,13 @@ async function act(a, ds){
     case "exit-preview": S.fiche = S.asMember; S.asMember = null; S.tab = "adherents"; S.sheet = null; return;
     case "open-seance": S.sheet = {type:"seance", sid:v}; S.edit = false; S.confirmDel = null; return;
     case "close": S.sheet = null; S.edit = false; return;
+    case "pas-faite-ok": { const s = S.cur.seances[v], kk = "pf." + v + ".", r = S.drafts[kk + "r"] || s?.finRaison; if (!s || !r) return;
+      const c = String(S.drafts[kk + "c"] ?? s.finComm ?? "").trim().slice(0, 300);
+      if (await run(db.doc(`members/${memberId()}/seances/${v}`).update({statut: "faite", fin: "pas_faite", finAt: Date.now(), finRaison: r, finComm: c}), "Noté : séance pas faite, merci !")) {
+        delete S.drafts[kk + "r"]; delete S.drafts[kk + "c"]; const rt = S.sheet?.retour; S.sheet = rt?.type === "seance" ? rt : null; }
+      return; }
     case "go": { const s = S.cur.seances[v]; if (!s) return; const st = etapes(s);
+      { const av = aValiderAvant({id: v, ...s}); if (av) { toast("Valide d'abord ta séance du " + fmtDay(parseIso(av.date)) + "."); return; } }
       S.go = {sid: v, vu: s.focus, i: st.every(x => x.ok) ? 0 : st.findIndex(x => !x.ok)};
       /* avant la 1re étape : une douleur depuis la dernière séance ? (adhérent seulement) */
       if (!S.owner && !s.avant && !st.some(x => x.ok) && derniereFaite(s.num)) S.go.check = true;
@@ -2237,8 +2347,15 @@ async function act(a, ds){
       r.at = Date.now(); r.par = S.owner ? "coach" : "adherent";
       if (await run(db.doc(`members/${memberId()}/seances/${v}`).update({ressenti:r}), "Ressenti enregistré")) clearDrafts(p);
       return; }
+    case "fin-seance": { const s = S.cur.seances[v], f = k; if (!s || !FINS.some(x => x[0] === f)) return;
+      if (f === "pas_faite") { S.sheet = {type: "pasfaite", sid: v, retour: S.sheet}; return; }
+      if (s.statut !== "faite" && ratee({id: v, ...s}) && S.sheet?.type !== "seance") { if (await run(db.doc(`members/${memberId()}/seances/${v}`).update({statut: "faite", fin: f, finAt: Date.now(), finVia: "liste"}), "Bravo, c'est noté ! 👏") && !S.owner && !bilanFait(s)) { S.sheet = {type: "seance", sid: v}; setTimeout(() => $("bilan")?.scrollIntoView({behavior: "smooth", block: "start"}), 300); } return; }
+      if (s.statut !== "faite" && f !== "pas_faite") { stopRepos(); finSeance(); }
+      if (await run(db.doc(`members/${memberId()}/seances/${v}`).update({statut: "faite", fin: f, finAt: Date.now()}), f === "pas_faite" ? "Noté : séance pas faite" : f === "partielle" ? "Noté : pas faite entièrement" : "Bravo, séance faite ! 👏")
+        && f !== "pas_faite" && !S.owner && !bilanFait(s)) setTimeout(() => $("bilan")?.scrollIntoView({behavior: "smooth", block: "start"}), 400);
+      return; }
     case "toggle-faite": { const s = S.cur.seances[v]; if (s.statut !== "faite") { stopRepos(); finSeance(); if (!S.owner) setTimeout(() => $("bilan")?.scrollIntoView({behavior: "smooth", block: "start"}), 400); }
-      await run(db.doc(`members/${memberId()}/seances/${v}`).update({statut: s.statut === "faite" ? "prevue" : "faite"}), s.statut === "faite" ? "Séance remise en prévue" : "Séance marquée comme faite"); return; }
+      await run(db.doc(`members/${memberId()}/seances/${v}`).update(s.statut === "faite" ? {statut: "prevue", fin: firebase.firestore.FieldValue.delete()} : {statut: "faite"}), s.statut === "faite" ? "Séance remise en prévue" : "Séance marquée comme faite"); return; }
     case "del-seance": if (S.confirmDel !== v) { S.confirmDel = v; return; }
       if (await run(db.doc(`members/${memberId()}/seances/${v}`).delete(), "Séance supprimée")) { S.sheet = null; S.confirmDel = null; } return;
     case "send-note": {
